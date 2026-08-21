@@ -39,23 +39,34 @@ cp "$BIN/AjazzControl" "$APP/Contents/MacOS/AjazzControl"
 cp "$BIN/ajazzctl" "$APP/Contents/MacOS/ajazzctl"
 
 # --- icon ----------------------------------------------------------------
-# Generated from one 1024px master rather than checked in 13 times over.
-if [ -f Resources/AppIcon.png ]; then
+# Generated from one 1024px master rather than checked in ten times over.
+#
+# iconutil accepts exactly these ten names and rejects the whole iconset if it
+# finds anything else in the folder — so no 64x64, however reasonable it looks.
+# The icon is cosmetic, so a failure here warns rather than killing the build.
+make_icon() {
+    [ -f Resources/AppIcon.png ] || {
+        echo "  icon: Resources/AppIcon.png missing, building without one"
+        return 0
+    }
     ICONSET="$(mktemp -d)/AppIcon.iconset"
     mkdir -p "$ICONSET"
-    for size in 16 32 64 128 256 512; do
-        sips -z $size $size Resources/AppIcon.png \
-             --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
-        double=$((size * 2))
-        sips -z $double $double Resources/AppIcon.png \
-             --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+    for entry in "16 icon_16x16" "32 icon_16x16@2x" \
+                 "32 icon_32x32" "64 icon_32x32@2x" \
+                 "128 icon_128x128" "256 icon_128x128@2x" \
+                 "256 icon_256x256" "512 icon_256x256@2x" \
+                 "512 icon_512x512" "1024 icon_512x512@2x"; do
+        px=${entry%% *}
+        name=${entry#* }
+        sips -z "$px" "$px" Resources/AppIcon.png \
+             --out "$ICONSET/$name.png" >/dev/null 2>&1 || return 1
     done
-    cp Resources/AppIcon.png "$ICONSET/icon_512x512@2x.png"
-    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" || return 1
     echo "  icon: AppIcon.icns"
-else
-    echo "  icon: Resources/AppIcon.png missing, building without one"
-fi
+}
+
+make_icon || echo "  icon: could not be built, continuing without one"
+
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
