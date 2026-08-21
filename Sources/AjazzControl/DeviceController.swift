@@ -267,10 +267,15 @@ final class DeviceController: ObservableObject {
     ///
     /// Holding a card for six seconds means repeating it twelve times, because
     /// one delay byte tops out at 510 ms — and every repeat is another 65 KB up
-    /// the wire. This ceiling keeps a four-card rotation to a few seconds of
-    /// upload; `expandForDwell` shortens the dwell to fit rather than dropping
-    /// cards.
-    static let scoreboardFrameBudget = 24
+    /// the wire, each 4 KB block individually acknowledged by the firmware.
+    /// That is what the "LOADING 0-100%" sweep on the panel is showing.
+    ///
+    /// Twelve frames is the compromise: roughly half the transfer of the
+    /// twenty-four it started at, and still 2-3 seconds a card across a
+    /// three-card rotation. `expandForDwell` shortens the dwell to fit rather
+    /// than dropping cards, and a lone card stays a single frame — which is why
+    /// following one team uploads almost instantly.
+    static let scoreboardFrameBudget = 12
 
     /// The scoreboard repainting itself. Quiet by design: it runs on a timer,
     /// so it neither takes over the status bar nor counts as the user painting

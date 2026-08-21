@@ -91,7 +91,7 @@ struct ScoreboardView: View {
                         }
                         GridRow {
                             Text("").gridColumnAlignment(.trailing)
-                            Toggle("Show a clock when nothing is on", isOn: Binding(
+                            Toggle("Show what's coming up when nothing is on", isOn: Binding(
                                 get: { scoreboard.settings.idleClock },
                                 set: { scoreboard.settings.idleClock = $0 }))
                         }
@@ -112,8 +112,12 @@ struct ScoreboardView: View {
 
                 The panel holds each frame for at most half a second, so a \
                 longer dwell is built by sending the same card several times. \
-                That costs upload time, so with several matches on at once the \
-                app shortens the dwell to keep every card in the rotation.
+                Every repeat is another 65 KB over the wire — that is what the \
+                loading sweep on the keyboard is showing — so the rotation is \
+                capped and the dwell shortened to keep it brief.
+
+                Following a single team is much the faster case: one card is one \
+                frame, and it uploads almost instantly.
                 """)
                 .font(.caption)
                 .foregroundStyle(.secondary)

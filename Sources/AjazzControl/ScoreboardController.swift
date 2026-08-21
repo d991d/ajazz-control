@@ -159,9 +159,10 @@ final class ScoreboardController: ObservableObject {
         case let .race(r):
             return "f1/\(r.name)/\(r.status)/" + r.positions.map(\.driver).joined(separator: ",")
         case let .idle(i):
-            // Minute resolution: the clock card only needs redrawing that often.
-            let minute = Int(Date().timeIntervalSince1970 / 60)
-            return "idle/\(i.headline)/\(minute)"
+            // No time component: the idle card is static, so it uploads once
+            // and stays. Including the minute here is what used to drive a
+            // full-screen re-upload every sixty seconds.
+            return "idle/\(i.headline)/\(i.subtitle)"
         }
     }
 }

@@ -109,19 +109,23 @@ public struct ScoreboardRenderer {
 
     // MARK: - Idle
 
+    /// The idle card deliberately shows no clock.
+    ///
+    /// It used to print HH:mm, which meant the card changed every minute, which
+    /// meant re-uploading the whole screen every minute — a "LOADING 0-100%"
+    /// sweep across the panel, around the clock, forever. The keyboard keeps its
+    /// own clock and we sync it, so drawing a second one cost a flash write a
+    /// minute to duplicate something already on screen.
+    ///
+    /// What goes here instead is static: what is coming up, or that nothing is.
+    /// It uploads once and then sits there.
     private func draw(_ idle: Idle, in ctx: CGContext) {
         let accent = rgb(0x4F, 0x9C, 0xF5)
-        let now = Date()
 
-        let time = DateFormatter()
-        time.dateFormat = "HH:mm"
-        text(time.string(from: now), at: CGPoint(x: 120, y: 30), size: 52, weight: .bold,
+        text(idle.headline, at: CGPoint(x: 120, y: 42), size: 24, weight: .bold,
              color: .white, align: .center, in: ctx)
-
-        text(idle.headline, at: CGPoint(x: 120, y: 88), size: 15, weight: .bold,
+        text(idle.subtitle, at: CGPoint(x: 120, y: 82), size: 15, weight: .regular,
              color: accent, align: .center, in: ctx)
-        text(idle.subtitle, at: CGPoint(x: 120, y: 108), size: 13, weight: .regular,
-             color: rgb(0x9A, 0xA0, 0xA8), align: .center, in: ctx)
     }
 
     // MARK: - Furniture
