@@ -25,6 +25,16 @@ struct SettingsPaneView: View {
     @AppStorage("kb.sleepMinutes")  private var sleepMinutes = 5
     @AppStorage("kb.response")      private var response = 3
 
+    /// What is actually being remembered, so the toggle is not a promise the
+    /// user has to take on trust.
+    private var summary: String {
+        var parts: [String] = []
+        if device.profile.lighting != nil { parts.append("lighting") }
+        if device.profile.behaviour != nil { parts.append("settings") }
+        if device.profile.screenFile != nil { parts.append("picture") }
+        return parts.isEmpty ? "nothing stored yet" : "storing " + parts.joined(separator: ", ")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -70,6 +80,36 @@ struct SettingsPaneView: View {
                                 .frame(width: 220)
                                 Text("\(response)").monospacedDigit()
                             }
+                        }
+                    }
+                    .padding(6)
+                }
+
+                GroupBox("Remembering your setup") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Set the keyboard back up when it reconnects", isOn: Binding(
+                            get: { device.restoreScreenOnReconnect },
+                            set: { device.restoreScreenOnReconnect = $0 }))
+
+                        Text("""
+                        Switching between USB, Bluetooth and the dongle makes \
+                        the firmware reload its own defaults — the AJAZZ startup \
+                        animation comes back and your picture is gone. \
+                        Unplugging does the same. The keyboard keeps no record \
+                        of any of it, so the Mac does: your lighting, your \
+                        behaviour settings, the clock and the picture are stored \
+                        here and sent again a couple of seconds after the \
+                        keyboard comes back. It is kept on disk, so quitting the \
+                        app does not lose it either.
+                        """)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        HStack {
+                            Button("Apply my setup now") { device.restoreProfile(force: true) }
+                                .disabled(device.busy || !device.connection.isConnected)
+                            Spacer()
+                            Text(summary).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .padding(6)

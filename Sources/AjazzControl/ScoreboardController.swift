@@ -28,6 +28,7 @@ final class ScoreboardController: ObservableObject {
     /// timer cannot collide with a pane the user is using.
     private weak var device: DeviceController?
     private var screenGeneration = 0
+    private var connectionGeneration = 0
 
     private var loop: Task<Void, Never>?
     /// What the scoreboard last put on the panel. Uploading takes a couple of
@@ -45,6 +46,7 @@ final class ScoreboardController: ObservableObject {
         guard self.device == nil else { return }
         self.device = device
         screenGeneration = device.screenGeneration
+        connectionGeneration = device.connectionGeneration
         restart()
     }
 
@@ -91,6 +93,14 @@ final class ScoreboardController: ObservableObject {
             lastSignature = nil
         }
 
+        // The keyboard has been away — unplugged, or switched to Bluetooth and
+        // back. The firmware reloaded its startup animation while it was gone,
+        // so our card is no longer up there however unchanged the score is.
+        if device.connectionGeneration != connectionGeneration {
+            connectionGeneration = device.connectionGeneration
+            lastSignature = nil
+        }
+
         let settings = self.settings
         let service = ScoreboardService(competitions: settings.competitions,
                                         includeF1: settings.includeF1)
@@ -123,6 +133,7 @@ final class ScoreboardController: ObservableObject {
         if ok {
             lastSignature = signature
             screenGeneration = device.screenGeneration
+            connectionGeneration = device.connectionGeneration
             lastPush = Date()
             if syncClock { lastClockSync = Date() }
         } else {

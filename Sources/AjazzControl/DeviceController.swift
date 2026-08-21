@@ -75,10 +75,36 @@ final class DeviceController: ObservableObject {
     private var lockSession: LockIndicators.Session?
     private var lockTimer: Timer?
 
+    // MARK: Putting the screen back
+
+    /// Everything the keyboard has been told, kept on disk.
+    ///
+    /// Switching between USB, Bluetooth and the 2.4 GHz dongle makes the
+    /// firmware reload its own defaults — the startup animation returns and the
+    /// picture is gone — and unplugging does the same. The keyboard keeps
+    /// nothing we can rely on, so the Mac holds the intent and replays it. On
+    /// disk rather than in memory, so it survives quitting the app too.
+    @Published private(set) var profile = KeyboardProfile.load()
+
+    /// Bumped every time the keyboard comes back after being away. The
+    /// scoreboard watches this: its picture is gone too, and its usual "only
+    /// upload when the score changes" rule would otherwise leave the panel
+    /// showing the factory animation until someone scored.
+    @Published private(set) var connectionGeneration = 0
+
+    /// Put the last image back when the keyboard reappears.
+    @Published var restoreScreenOnReconnect: Bool {
+        didSet {
+            UserDefaults.standard.set(restoreScreenOnReconnect,
+                                      forKey: "kb.restoreScreen")
+        }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         forceNumLock = defaults.bool(forKey: "kb.forceNumLock")
         ledReportID = defaults.integer(forKey: "kb.ledReportID")
+        restoreScreenOnReconnect = defaults.object(forKey: "kb.restoreScreen") as? Bool ?? true
 
         checkConnection()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -131,6 +157,7 @@ final class DeviceController: ObservableObject {
     // MARK: - Connection
 
     func checkConnection() {
+        let wasConnected = connection.isConnected
         let collections = HIDDiscovery.enumerate(vendorID: DeviceProfile.ak980v2.vendorID,
                                                  productID: DeviceProfile.ak980v2.productID)
         if let match = collections.first(where: { $0.declares(usagePage: 0xFF13) }) {
@@ -142,6 +169,90 @@ final class DeviceController: ObservableObject {
             // Bluetooth exposes only the boot keyboard, so a paired-but-wireless
             // keyboard is genuinely unreachable rather than merely idle.
             connection = .missing
+        }
+
+        if !wasConnected, connection.isConnected {
+            connectionGeneration += 1
+            restoreProfile()
+            restartLocks()   // the LED session died with the old connection
+        }
+    }
+
+    /// Tell the keyboard everything again after it reappears.
+    ///
+    /// Nothing happens immediately: the device enumerates a good while before
+    /// the firmware will accept a screen upload, and pushing into that window
+    /// simply fails. Two and a half seconds is enough.
+    ///
+    /// Order matters. Lighting first, because it is instant and shows the user
+    /// something is happening; the screen last, because it takes seconds and
+    /// would otherwise hold everything else up.
+    func restoreProfile(force: Bool = false) {
+        guard force || restoreScreenOnReconnect else { return }
+        let profile = self.profile
+        guard profile.lighting != nil || profile.behaviour != nil
+                || profile.screenFile != nil else { return }
+
+        busy = true
+        lastMessage = "Setting the keyboard back up…"
+        Task {
+            if !force { try? await Task.sleep(nanoseconds: 2_500_000_000) }
+            guard connection.isConnected else {
+                busy = false
+                lastMessage = ""
+                return
+            }
+
+            var restored: [String] = []
+
+            if let lighting = profile.lighting {
+                let ok = (try? await withKeyboard { keyboard in
+                    try keyboard.setLightingMode(lighting.lightingMode,
+                                                 color: lighting.colour,
+                                                 rainbow: lighting.rainbow,
+                                                 brightness: lighting.brightness,
+                                                 speed: lighting.speed,
+                                                 direction: lighting.directionValue)
+                }) != nil
+                if ok { restored.append("lighting") }
+            }
+
+            if let behaviour = profile.behaviour {
+                let ok = (try? await withKeyboard { keyboard in
+                    try keyboard.applySettings(disableWinKey: behaviour.disableWin,
+                                               disableAltF4: behaviour.disableAltF4,
+                                               disableAltTab: behaviour.disableAltTab,
+                                               fnLayerToggle: behaviour.fnToggle,
+                                               sleepMinutes: behaviour.sleepMinutes,
+                                               keyResponseLevel: behaviour.response)
+                }) != nil
+                if ok { restored.append("settings") }
+            }
+
+            if profile.syncClock {
+                _ = try? await withKeyboard { keyboard in try keyboard.syncTime() }
+                restored.append("clock")
+            }
+
+            if let url = profile.screenURL,
+               FileManager.default.fileExists(atPath: url.path),
+               let frames = try? ImageLoader.load(path: url.path, maxFrames: 140) {
+                uploadProgress = 0
+                let ok = (try? await withKeyboard { [weak self] keyboard -> Bool in
+                    try keyboard.pushScreen(frames: frames) { progress in
+                        guard let self else { return }
+                        let fraction = progress.fraction
+                        Task { @MainActor in self.uploadProgress = fraction }
+                    }
+                }) ?? false
+                uploadProgress = nil
+                if ok { restored.append("screen") }
+            }
+
+            busy = false
+            lastMessage = restored.isEmpty
+                ? "Could not set the keyboard back up"
+                : "Restored " + restored.joined(separator: ", ") + " ✓"
         }
     }
 
@@ -191,6 +302,12 @@ final class DeviceController: ObservableObject {
 
     func applyLighting(mode: LightingMode, color: RGB, rainbow: Bool,
                        brightness: UInt8, speed: UInt8, direction: Direction) {
+        profile.lighting = KeyboardProfile.Lighting(
+            mode: mode.rawValue, red: color.red, green: color.green, blue: color.blue,
+            rainbow: rainbow, brightness: brightness, speed: speed,
+            direction: direction.rawValue)
+        profile.save()
+
         perform("Lighting: \(mode.name)") { keyboard in
             try keyboard.setLightingMode(mode, color: color, rainbow: rainbow,
                                          brightness: brightness, speed: speed,
@@ -216,6 +333,12 @@ final class DeviceController: ObservableObject {
 
     func applySettings(disableWin: Bool, disableAltF4: Bool, disableAltTab: Bool,
                        fnToggle: Bool, sleepMinutes: UInt8, response: UInt8) {
+        profile.behaviour = KeyboardProfile.Behaviour(
+            disableWin: disableWin, disableAltF4: disableAltF4,
+            disableAltTab: disableAltTab, fnToggle: fnToggle,
+            sleepMinutes: sleepMinutes, response: response)
+        profile.save()
+
         perform("Settings") { keyboard in
             try keyboard.applySettings(disableWinKey: disableWin,
                                        disableAltF4: disableAltF4,
@@ -229,7 +352,13 @@ final class DeviceController: ObservableObject {
     // MARK: - Screen
 
     /// The user putting their own picture on the panel.
-    func uploadScreen(frames: [DecodedFrame], onFinish: (() -> Void)? = nil) {
+    func uploadScreen(frames: [DecodedFrame], sourceURL: URL? = nil,
+                      onFinish: (() -> Void)? = nil) {
+        // Keep our own copy so a restore still works after the original is moved.
+        if let sourceURL, let stored = KeyboardProfile.storeScreen(from: sourceURL) {
+            profile.screenFile = stored
+            profile.save()
+        }
         busy = true
         uploadProgress = 0
         lastMessage = "Uploading to screen…"
@@ -281,6 +410,12 @@ final class DeviceController: ObservableObject {
     /// so it neither takes over the status bar nor counts as the user painting
     /// over the panel.
     func pushScoreboard(frames: [DecodedFrame], syncClock: Bool) async -> Bool {
+        // The scoreboard owns the panel now and repaints itself on reconnect,
+        // so there is no stored picture left to put back.
+        if profile.screenFile != nil {
+            profile.screenFile = nil
+            profile.save()
+        }
         do {
             return try await withKeyboard { keyboard -> Bool in
                 if syncClock { try? keyboard.syncTime() }

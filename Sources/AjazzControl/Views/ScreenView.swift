@@ -20,6 +20,7 @@ struct ScreenView: View {
 
     @State private var frames: [DecodedFrame] = []
     @State private var sourceName = ""
+    @State private var sourceURL: URL?
     @State private var previewImage: NSImage?
     @State private var frameCount = 0
     @State private var dropTargeted = false
@@ -112,6 +113,7 @@ struct ScreenView: View {
             frames = loaded
             frameCount = loaded.count
             sourceName = url.lastPathComponent
+            sourceURL = url
             previewImage = Self.preview(of: loaded[0])
         } catch {
             frames = []
@@ -122,7 +124,7 @@ struct ScreenView: View {
 
     private func upload() {
         guard !frames.isEmpty else { return }
-        device.uploadScreen(frames: frames)
+        device.uploadScreen(frames: frames, sourceURL: sourceURL)
     }
 
     /// Render the first frame exactly as the keyboard will see it — same
