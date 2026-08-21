@@ -9,6 +9,8 @@ and live sports scores on the keyboard's TFT panel.**
 
 [**Download the app →**](https://github.com/d991d/ajazz-control/releases/latest)
 
+by [**d991d**](https://github.com/d991d)
+
 </div>
 
 ---
@@ -123,7 +125,19 @@ Tools/                Shell probes used during reverse engineering
 docs/                 Protocol notes, capture method, download page
 ```
 
-## Credits and licence
+## Author
+
+Written by **[d991d](https://github.com/d991d)** — protocol reverse engineering,
+`AjazzKit`, `SportsKit`, the app and the command-line tool.
+
+- GitHub: <https://github.com/d991d>
+- This project: <https://github.com/d991d/ajazz-control>
+
+Issues and pull requests are welcome, particularly hardware confirmations from
+other AK980 variants — the protocol notes mark which commands are verified and
+which are decoded but untested.
+
+## Licence
 
 MIT — see [LICENSE](LICENSE). Scoreboard data comes from ESPN's public endpoints
 and the [jolpi.ca](https://api.jolpi.ca) Ergast mirror; neither needs an API key,

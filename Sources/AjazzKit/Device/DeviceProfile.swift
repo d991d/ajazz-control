@@ -1,3 +1,16 @@
+//
+//  DeviceProfile.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  USB identities and what each link exposes.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// What we know about a specific model, and how we know it. As of 2026-08-19

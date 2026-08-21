@@ -1,3 +1,16 @@
+//
+//  Models.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Cards, matches, races, and the competition list.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// One thing worth putting on a 240x135 screen.

@@ -1,4 +1,8 @@
 #!/bin/bash
+# Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+# Written by d991d — https://github.com/d991d
+# https://github.com/d991d/ajazz-control
+# MIT licensed.
 # Zero-dependency identification of the AK980 V2 on macOS.
 # Nothing to install — every tool here ships with the OS.
 #

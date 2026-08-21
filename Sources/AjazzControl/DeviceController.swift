@@ -1,5 +1,19 @@
+//
+//  DeviceController.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  The one serialised door to the keyboard.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 import SwiftUI
+import AppKit
 import AjazzKit
 
 /// The single point of contact with the keyboard.
@@ -32,11 +46,81 @@ final class DeviceController: ObservableObject {
     private let queue = DispatchQueue(label: "ajazz.device", qos: .userInitiated)
     private var pollTimer: Timer?
 
+    // MARK: Lock indicators
+
+    /// Keep the Num Lock icon on the panel lit.
+    ///
+    /// macOS never sets that bit — it has no Num Lock, and the numeric keypad is
+    /// always numeric — so the icon is dark on a Mac unless we set it ourselves.
+    ///
+    /// Plain UserDefaults rather than @AppStorage: that wrapper is a
+    /// DynamicProperty meant for views, and in an ObservableObject it reads and
+    /// writes correctly but never publishes, so the UI would not follow it.
+    @Published var forceNumLock: Bool {
+        didSet {
+            UserDefaults.standard.set(forceNumLock, forKey: "kb.forceNumLock")
+            restartLocks()
+        }
+    }
+
+    /// Which LED report id the keyboard listens on. 0 suits almost everything;
+    /// `ajazzctl leds --probe` is how you find out if it does not.
+    @Published var ledReportID: Int {
+        didSet {
+            UserDefaults.standard.set(ledReportID, forKey: "kb.ledReportID")
+            restartLocks()
+        }
+    }
+
+    private var lockSession: LockIndicators.Session?
+    private var lockTimer: Timer?
+
     init() {
+        let defaults = UserDefaults.standard
+        forceNumLock = defaults.bool(forKey: "kb.forceNumLock")
+        ledReportID = defaults.integer(forKey: "kb.ledReportID")
+
         checkConnection()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkConnection() }
         }
+        restartLocks()
+    }
+
+    // MARK: - Lock indicators
+
+    private func restartLocks() {
+        lockTimer?.invalidate()
+        lockTimer = nil
+        if let session = lockSession {
+            // Hand the LEDs back to macOS rather than leaving ours latched on.
+            try? session.write(macOSLockState())
+            session.close()
+            lockSession = nil
+        }
+        guard forceNumLock else { return }
+
+        lockSession = try? LockIndicators.Session(reportID: UInt8(clamping: ledReportID))
+        refreshLocks()
+        // macOS reasserts its own LED state on the next keyboard event, so ours
+        // has to be put back. Every 1.5s is often enough not to be noticed and
+        // rare enough to cost anything.
+        lockTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshLocks() }
+        }
+    }
+
+    private func refreshLocks() {
+        guard forceNumLock, let session = lockSession else { return }
+        // Send macOS's own idea of the other locks alongside ours, so we are not
+        // fighting it over Caps Lock — only adding the bit it refuses to set.
+        try? session.write(macOSLockState().union(.numLock))
+    }
+
+    /// What macOS currently believes, so we can agree with it about everything
+    /// except Num Lock.
+    private func macOSLockState() -> LockIndicators.State {
+        NSEvent.modifierFlags.contains(.capsLock) ? .capsLock : []
     }
 
     // MARK: - Connection

@@ -1,3 +1,16 @@
+//
+//  LightingMode.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  The 20 effects, and the off-by-one correction.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// The 20 lighting effects built into the firmware, addressed by opcode 0x13.

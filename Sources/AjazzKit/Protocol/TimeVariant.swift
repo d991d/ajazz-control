@@ -1,3 +1,16 @@
+//
+//  TimeVariant.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Clock packets, wired and 2.4 GHz.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// Candidate encodings for the RTC write.

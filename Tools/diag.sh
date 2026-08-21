@@ -1,4 +1,8 @@
 #!/bin/bash
+# Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+# Written by d991d — https://github.com/d991d
+# https://github.com/d991d/ajazz-control
+# MIT licensed.
 # Runs the full diagnostic set and writes everything to diag.txt.
 # Nothing to copy or paste — the log is read directly from the project folder.
 cd "$(dirname "$0")/.."

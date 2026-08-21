@@ -1,3 +1,16 @@
+//
+//  KeysView.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Per-key colours and remapping.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import SwiftUI
 import AjazzKit
 

@@ -1,3 +1,16 @@
+//
+//  KeyMap.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  The 97-key layout, from the vendor's own XML.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// The AK980 V2's physical key map.

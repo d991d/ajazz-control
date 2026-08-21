@@ -1,4 +1,18 @@
+//
+//  SettingsPaneView.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Keyboard behaviour settings.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import SwiftUI
+import AppKit
 import AjazzKit
 
 struct SettingsPaneView: View {
@@ -61,6 +75,37 @@ struct SettingsPaneView: View {
                     .padding(6)
                 }
 
+                GroupBox("Screen indicators") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Keep the Num Lock icon lit", isOn: Binding(
+                            get: { device.forceNumLock },
+                            set: { device.forceNumLock = $0 }))
+
+                        Text("""
+                        macOS has no Num Lock — the numeric keypad always types                         digits — so it never tells the keyboard to light that                         icon, and pressing the key does nothing to it. This sends                         the indicator ourselves. Caps Lock already works and is                         left to macOS.
+                        """)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        if device.forceNumLock {
+                            HStack(spacing: 8) {
+                                Text("LED report id").font(.caption)
+                                Picker("", selection: Binding(
+                                    get: { device.ledReportID },
+                                    set: { device.ledReportID = $0 })) {
+                                    Text("0").tag(0)
+                                    Text("1").tag(1)
+                                    Text("2").tag(2)
+                                }
+                                .pickerStyle(.segmented).frame(width: 130)
+                                Text("only change this if the icon stays dark")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(6)
+                }
+
                 HStack {
                     Button("Apply to keyboard") {
                         device.applySettings(disableWin: disableWin,
@@ -87,9 +132,51 @@ struct SettingsPaneView: View {
                     .padding(4)
                 }
 
+                AboutBox()
+
                 Spacer()
             }
             .padding(24)
+        }
+    }
+}
+
+/// Who wrote this and where it lives. Every other pane is about the keyboard;
+/// this is the one place the app says something about itself.
+struct AboutBox: View {
+    private var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    }
+
+    var body: some View {
+        GroupBox("About") {
+            HStack(alignment: .top, spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage ?? NSImage())
+                    .resizable()
+                    .frame(width: 52, height: 52)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Ajazz Control").font(.headline)
+                    Text("Version \(version) · MIT licensed")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Text("Written by").font(.caption).foregroundStyle(.secondary)
+                        Link("d991d", destination: URL(string: "https://github.com/d991d")!)
+                            .font(.caption)
+                    }
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 6) {
+                    Link("Source on GitHub",
+                         destination: URL(string: "https://github.com/d991d/ajazz-control")!)
+                    Link("Report an issue",
+                         destination: URL(string: "https://github.com/d991d/ajazz-control/issues")!)
+                        .font(.caption)
+                }
+            }
+            .padding(6)
         }
     }
 }

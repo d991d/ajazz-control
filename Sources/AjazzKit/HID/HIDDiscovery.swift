@@ -1,3 +1,16 @@
+//
+//  HIDDiscovery.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Enumerating HID collections through IOKit.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 import IOKit
 import IOKit.hid
@@ -94,6 +107,29 @@ public enum HIDDiscovery {
         }
         IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
         return result
+    }
+
+    /// Find one specific collection by usage page *and* usage.
+    ///
+    /// `findControlCollection` deliberately falls back to anything vendor-defined;
+    /// this does not. The boot keyboard is 0x0001/0x0006 and nothing else will do.
+    public static func findCollection(
+        vendorID: UInt16,
+        productID: UInt16,
+        usagePage: UInt16,
+        usage: UInt16
+    ) throws -> HIDCollection {
+        let candidates = enumerate(vendorID: vendorID, productID: productID)
+        guard !candidates.isEmpty else {
+            throw HIDError.noMatchingDevice(vid: vendorID, pid: productID)
+        }
+        if let exact = candidates.first(where: {
+            $0.primaryUsagePage == usagePage && $0.primaryUsage == usage
+        }) { return exact }
+        if let declared = candidates.first(where: {
+            $0.usagePairs.contains { $0.usagePage == usagePage && $0.usage == usage }
+        }) { return declared }
+        throw HIDError.noVendorCollection(usagePage: usagePage)
     }
 
     /// Find the control collection for a device: the interface declaring `usagePage`.

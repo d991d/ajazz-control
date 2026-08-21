@@ -1,3 +1,16 @@
+//
+//  TFT.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Screen geometry, RGB565 encoding, chunking.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// The screen upload paths.

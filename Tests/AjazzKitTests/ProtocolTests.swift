@@ -1,3 +1,16 @@
+//
+//  ProtocolTests.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Packet builders checked against known-good bytes.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import XCTest
 @testable import AjazzKit
 

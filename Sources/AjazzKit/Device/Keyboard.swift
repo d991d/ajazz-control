@@ -1,3 +1,16 @@
+//
+//  Keyboard.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Command surface: lighting, clock, keys, screen.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// High-level device API. Every method names its own confidence level in the

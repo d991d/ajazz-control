@@ -1,4 +1,8 @@
 #!/bin/bash
+# Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+# Written by d991d — https://github.com/d991d
+# https://github.com/d991d/ajazz-control
+# MIT licensed.
 # Build Ajazz Control and wrap it in a proper .app bundle.
 #
 # A bare SwiftPM executable can run SwiftUI, but without a bundle and an
@@ -67,7 +71,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key>        <string>AppIcon</string>
     <key>CFBundlePackageType</key>     <string>APPL</string>
     <key>LSMinimumSystemVersion</key>  <string>13.0</string>
-    <key>NSHumanReadableCopyright</key><string>MIT licensed</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright © 2026 d991d · MIT licensed</string>
+    <key>AJZAuthor</key>            <string>d991d</string>
+    <key>AJZAuthorURL</key>         <string>https://github.com/d991d</string>
+    <key>AJZRepositoryURL</key>     <string>https://github.com/d991d/ajazz-control</string>
     <!-- false: the app has a real window as well as a menu-bar item. -->
     <key>LSUIElement</key>             <false/>
 </dict>

@@ -1,3 +1,16 @@
+//
+//  ImageLoader.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Decoding stills and GIFs into frames.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 import CoreGraphics
 import ImageIO

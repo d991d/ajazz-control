@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+# Written by d991d — https://github.com/d991d
+# https://github.com/d991d/ajazz-control
+# MIT licensed.
 """Annotate a USBPcap capture of the AJAZZ Windows software.
 
     pip3 install pyshark

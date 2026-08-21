@@ -1,3 +1,16 @@
+//
+//  main.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  Command-line tool and protocol probes.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 import CoreGraphics
 import ImageIO
@@ -61,6 +74,8 @@ func fail(_ message: String) -> Never {
 let usage = """
 ajazzctl — userspace control for AJAZZ AK980-family keyboards on macOS
 
+Written by d991d · https://github.com/d991d/ajazz-control · MIT licensed
+
 USAGE
   ajazzctl <command> [options]
 
@@ -105,6 +120,15 @@ KEYS
   layer <index>
   settings [--disable-winkey] [--disable-altf4] [--disable-alttab]
            [--fn-toggle] [--sleep-minutes N] [--response 1-5]
+
+LOCK INDICATORS  (the Num/Caps/Scroll icons on the panel)
+  leds --probe                Try each LED report id with Num Lock set, watching
+                              the panel. Start here — macOS never sets the Num
+                              Lock bit itself, so that icon is dark on a Mac.
+  leds --num [--hold]         Turn the Num Lock icon on. --hold re-sends it every
+                              second, since macOS reasserts its own LED state.
+  leds --num --caps --id 1    Several at once, on a specific report id.
+  leds                        All indicators off.
 
 GLOBAL OPTIONS
   --vid 0x0c45  --pid 0x8009  --usage-page 0xff13   Override device matching.
@@ -711,6 +735,72 @@ func commandScreenProbe() throws {
 }
 
 /// Fetch live scores and put them on the panel.
+/// Ask every feed what it can see and print the raw answer.
+///
+/// When the panel shows a clock, the question is always the same: is nothing
+/// actually on, or is a feed failing quietly? This separates the two.
+func commandSportsDiagnose() throws {
+    let competitions = args.string("leagues")?
+        .split(separator: ",")
+        .compactMap { Competition.named(String($0).trimmingCharacters(in: .whitespaces)) }
+        ?? Competition.all
+
+    let days = args.int("days") ?? 7
+    let window = ESPNFeed.window(days: days)
+    let feed = ESPNFeed()
+
+    print("Today, then the next \(days) days (\(window)).\n")
+
+    let semaphore = DispatchSemaphore(value: 0)
+    Task {
+        for competition in competitions {
+            var line = competition.display.padding(toLength: 15, withPad: " ", startingAt: 0)
+            do {
+                let today = try await feed.fetch(competition)
+                let live = today.filter(\.isLive).count
+                let done = today.filter { if case .finished = $0.state { return true }; return false }.count
+                let ahead = try await feed.fetch(competition, dates: window)
+                    .filter { if case .scheduled = $0.state { return true }; return false }
+                line += "today \(today.count)  (live \(live), finished \(done))   upcoming \(ahead.count)"
+                print(line)
+                for match in ahead.prefix(2) {
+                    print("                 next: \(match.home.abbreviation) v \(match.away.abbreviation)  \(match.detail)")
+                }
+            } catch {
+                print(line + "FAILED — \(error)")
+            }
+        }
+
+        if !args.has("no-f1") {
+            let f1 = F1Feed()
+            do {
+                let race = try await f1.lastRace()
+                print("\nF1 last race: \(race.name) — " + race.positions.prefix(3)
+                        .map { "\($0.position) \($0.driver)" }.joined(separator: ", "))
+            } catch {
+                print("\nF1 last race: FAILED — \(error)")
+            }
+            do {
+                if let next = try await f1.nextEvent() {
+                    print("F1 next: \(next.headline) — \(next.subtitle)")
+                } else {
+                    print("F1 next: nothing scheduled")
+                }
+            } catch {
+                print("F1 next: FAILED — \(error)")
+            }
+        }
+        semaphore.signal()
+    }
+    semaphore.wait()
+
+    print("""
+
+    If everything says 0 and nothing FAILED, there really is nothing on — the
+    panel showing a clock is correct. Anything saying FAILED is a feed problem.
+    """)
+}
+
 func commandSports() throws {
     let requested = args.string("leagues")?
         .split(separator: ",")
@@ -903,6 +993,51 @@ func commandSettings() throws {
     print("Settings batch sent.")
 }
 
+// MARK: - Lock indicators
+
+/// Drive the Num/Caps/Scroll icons on the panel by sending the boot keyboard's
+/// LED report ourselves.
+///
+/// macOS never sets the Num Lock bit — it has no Num Lock — so on a Mac that
+/// icon stays dark however much you press the key. Whether we can set it from
+/// userspace is exactly what this command is for.
+func commandLeds() throws {
+    var state: LockIndicators.State = []
+    if args.has("num")    { state.insert(.numLock) }
+    if args.has("caps")   { state.insert(.capsLock) }
+    if args.has("scroll") { state.insert(.scrollLock) }
+
+    let profile = resolveProfile()
+
+    if args.has("probe") {
+        let wanted: LockIndicators.State = state.isEmpty ? .numLock : state
+        print("Probing LED report ids with \(wanted.description) set.")
+        print("Watch the panel — each id is held for a moment, then cleared.\n")
+        LockIndicators.probe(wanted, profile: profile) { print($0) }
+        print("""
+
+        Which report id lit the icon? If none did, macOS is overwriting the LED
+        state faster than we can set it, or the panel does not take its icons
+        from the LED report at all.
+        """)
+        return
+    }
+
+    let id = UInt8(args.int("id") ?? 0)
+    try LockIndicators.set(state, profile: profile, reportID: id, trace: tracer())
+    print("LED report sent: \(state.description) (report id \(id)).")
+    if !args.has("hold") { return }
+
+    // macOS re-asserts its own LED state on the next keyboard event, so without
+    // something holding the line the icon can flick straight back off.
+    print("Holding — press ctrl-C to stop.")
+    while true {
+        Thread.sleep(forTimeInterval: 1.0)
+        try? LockIndicators.set(state, profile: profile, reportID: id)
+    }
+}
+
+
 // MARK: - Dispatch
 
 do {
@@ -922,13 +1057,15 @@ do {
     case "screen":      try commandScreen()
     case "testpattern": try commandTestPattern()
     case "screenfill":  try commandScreenFill()
-    case "sports":      try commandSports()
+    case "sports":
+        if args.has("diagnose") { try commandSportsDiagnose() } else { try commandSports() }
     case "screenanim":  try commandScreenAnim()
     case "screenruler": try commandScreenRuler()
     case "screenprobe": try commandScreenProbe()
     case "key":         try commandKey()
     case "layer":       try commandLayer()
     case "settings":    try commandSettings()
+    case "leds":        try commandLeds()
     case "help", "--help", "-h": print(usage)
     default:
         print(usage)

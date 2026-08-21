@@ -1,3 +1,16 @@
+//
+//  ESPNFeed.swift
+//  Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+//
+//  ESPN's public scoreboard endpoints.
+//
+//  Written by d991d
+//  https://github.com/d991d
+//  https://github.com/d991d/ajazz-control
+//
+//  MIT licensed. Not affiliated with AJAZZ.
+//
+
 import Foundation
 
 /// Reads ESPN's public scoreboard. No API key, no registration, and one URL
@@ -16,9 +29,19 @@ public struct ESPNFeed {
         self.session = session
     }
 
-    public func fetch(_ competition: Competition) async throws -> [Match] {
-        let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/"
-                      + "\(competition.sport)/\(competition.league)/scoreboard")!
+    /// Fetch a competition's scoreboard.
+    ///
+    /// With no `dates`, ESPN returns **today only** — which is why upcoming
+    /// fixtures need an explicit window. `dates` takes either `YYYYMMDD` or a
+    /// `YYYYMMDD-YYYYMMDD` range.
+    public func fetch(_ competition: Competition, dates: String? = nil) async throws -> [Match] {
+        var components = URLComponents(string:
+            "https://site.api.espn.com/apis/site/v2/sports/"
+            + "\(competition.sport)/\(competition.league)/scoreboard")!
+        if let dates {
+            components.queryItems = [URLQueryItem(name: "dates", value: dates)]
+        }
+        let url = components.url!
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
         // ESPN serves a different, thinner payload to unknown agents.
@@ -75,21 +98,26 @@ public struct ESPNFeed {
             detail = date.map(ESPNFeed.formatKickoff) ?? (status?.type?.shortDetail ?? "SCHEDULED")
         }
 
+        // ESPN reports "0" rather than null for a match that has not kicked off,
+        // so a fixture would otherwise render as a 0-0 draw.
+        let played: Bool
+        if case .scheduled = matchState { played = false } else { played = true }
+
         return Match(
             league: competition.display,
-            home: side(home),
-            away: side(away),
+            home: side(home, played: played),
+            away: side(away, played: played),
             state: matchState,
             detail: detail
         )
     }
 
-    private func side(_ competitor: Scoreboard.Competitor) -> Side {
+    private func side(_ competitor: Scoreboard.Competitor, played: Bool) -> Side {
         let team = competitor.team
         let name = team?.shortDisplayName ?? team?.displayName ?? team?.name ?? "—"
         let abbreviation = team?.abbreviation ?? String(name.prefix(3)).uppercased()
         return Side(name: name, abbreviation: abbreviation,
-                    score: competitor.score.flatMap { Int($0) })
+                    score: played ? competitor.score.flatMap { Int($0) } : nil)
     }
 
     private func liveDetail(sport: String, clock: String, period: Int) -> String {
@@ -102,6 +130,16 @@ public struct ESPNFeed {
         default:
             return clock.isEmpty ? "LIVE" : clock
         }
+    }
+
+    /// An ESPN `dates` range covering the next `days` days, starting today.
+    public static func window(days: Int, from start: Date = Date(),
+                              calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd"
+        formatter.timeZone = calendar.timeZone
+        let end = calendar.date(byAdding: .day, value: max(0, days), to: start) ?? start
+        return formatter.string(from: start) + "-" + formatter.string(from: end)
     }
 
     static func parseDate(_ text: String) -> Date? {

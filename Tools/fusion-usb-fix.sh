@@ -1,4 +1,8 @@
 #!/bin/bash
+# Ajazz Control — macOS configuration for the AJAZZ AK980 V2
+# Written by d991d — https://github.com/d991d
+# https://github.com/d991d/ajazz-control
+# MIT licensed.
 # Allow VMware Fusion to pass HID devices (keyboards) through to a guest.
 #
 #   ./Tools/fusion-usb-fix.sh                     search your home folder
