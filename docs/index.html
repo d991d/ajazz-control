@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajazz Control — AK980 V2 for macOS</title>
+<meta name="description" content="Configure the AJAZZ AK980 V2 from macOS: lighting, the TFT screen, key remapping, and live sports scores on the keyboard panel.">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="Ajazz Control">
+<meta property="og:description" content="Configure the AJAZZ AK980 V2 from macOS. No driver required.">
+<meta property="og:image" content="icon.png">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #161a22;
+    --line: #262c38;
+    --text: #e8ecf3;
+    --dim: #97a1b2;
+    --accent: #5b8cff;
+    --accent-2: #34d67a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 0 24px; }
+
+  /* --- hero ------------------------------------------------------------ */
+  header {
+    position: relative;
+    text-align: center;
+    padding: 84px 0 68px;
+    overflow: hidden;
+  }
+  header::before {
+    content: "";
+    position: absolute;
+    inset: -50% 0 auto 0;
+    height: 620px;
+    background:
+      radial-gradient(46% 52% at 50% 40%, rgba(91,140,255,.20), transparent 70%),
+      radial-gradient(38% 40% at 72% 30%, rgba(168,85,247,.16), transparent 70%),
+      radial-gradient(34% 40% at 26% 34%, rgba(52,214,122,.12), transparent 70%);
+    pointer-events: none;
+  }
+  header > * { position: relative; }
+  .icon {
+    width: 132px; height: 132px;
+    filter: drop-shadow(0 18px 40px rgba(0,0,0,.6));
+  }
+  h1 {
+    font-size: clamp(2.2rem, 6vw, 3.2rem);
+    margin: 20px 0 8px;
+    letter-spacing: -0.03em;
+  }
+  .tagline {
+    font-size: 1.15rem;
+    color: var(--dim);
+    max-width: 620px;
+    margin: 0 auto 34px;
+  }
+
+  /* --- download -------------------------------------------------------- */
+  .cta { display: inline-flex; flex-direction: column; align-items: center; gap: 12px; }
+  .download {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: linear-gradient(180deg, #6d99ff, #4a7cf5);
+    color: #fff; text-decoration: none;
+    font-size: 1.08rem; font-weight: 640;
+    padding: 16px 34px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(74,124,245,.35);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .download:hover { transform: translateY(-2px); box-shadow: 0 14px 38px rgba(74,124,245,.45); }
+  .download svg { width: 20px; height: 20px; fill: currentColor; }
+  .meta { color: var(--dim); font-size: .9rem; }
+  .meta code { color: var(--text); }
+  .secondary { color: var(--dim); font-size: .92rem; }
+
+  /* --- sections -------------------------------------------------------- */
+  section { padding: 46px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0 0 20px; }
+
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 1rem; }
+  .card p { margin: 0; color: var(--dim); font-size: .92rem; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps li {
+    counter-increment: s;
+    position: relative;
+    padding: 0 0 18px 44px;
+    color: var(--dim);
+  }
+  ol.steps li::before {
+    content: counter(s);
+    position: absolute; left: 0; top: 0;
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--text);
+    font-size: .85rem; font-weight: 640;
+  }
+  ol.steps strong { color: var(--text); font-weight: 600; }
+
+  .note {
+    background: rgba(245,180,60,.08);
+    border: 1px solid rgba(245,180,60,.28);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    color: #f0d9a8;
+    font-size: .94rem;
+  }
+  .note strong { color: #ffe6b8; }
+
+  pre {
+    background: #0a0c11;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: .88rem;
+    color: #cfd8e6;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 32px 0 60px;
+    color: var(--dim);
+    font-size: .88rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img class="icon" src="icon.png" alt="">
+  <h1>Ajazz Control</h1>
+  <p class="tagline">
+    Configure the AJAZZ AK980 V2 from macOS — lighting, the TFT screen, key
+    remapping, and live sports scores on the keyboard itself.
+  </p>
+
+  <div class="cta">
+    <a class="download" id="download" href="#">
+      <svg viewBox="0 0 24 24"><path d="M12 3v10.6l3.3-3.3 1.4 1.4L12 17.4l-4.7-4.7 1.4-1.4 3.3 3.3V3h2zM5 19h14v2H5z"/></svg>
+      <span id="download-label">Download for macOS</span>
+    </a>
+    <div class="meta" id="release-meta">Universal · Apple silicon and Intel · macOS 13+</div>
+    <div class="secondary">
+      <a href="#" id="all-releases">All releases</a> ·
+      <a href="#" id="source-link">Source on GitHub</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="dot" style="background:#ff6b6b"></span>Lighting</h3>
+        <p>All 20 effects, plus colour, brightness, speed and direction — the same set the Windows app exposes.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:#a855f7"></span>The screen</h3>
+        <p>Put any image or GIF on the 240×135 panel, scaled and dithered for you.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:#34d67a"></span>Live sport</h3>
+        <p>Scores on the keyboard, updated by themselves: F1, the major European leagues, MLS, NFL, NHL and tennis.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:#5b8cff"></span>Keys</h3>
+        <p>Per-key colours and remapping across the full 97-key layout.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:#f5b43c"></span>Clock</h3>
+        <p>Set the keyboard's clock and date from the Mac, and keep them in sync.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:#8fa3bf"></span>Behaviour</h3>
+        <p>Win-key lock, Alt+F4 and Alt+Tab lock, Fn layer behaviour, sleep timeout.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Installing</h2>
+    <ol class="steps">
+      <li>Download the zip and <strong>unzip it</strong>.</li>
+      <li>Drag <strong>Ajazz Control.app</strong> into your Applications folder.</li>
+      <li><strong>Right-click the app and choose Open</strong>, then Open again. Only the first launch needs this.</li>
+      <li><strong>Connect the keyboard with its USB-C cable</strong> and open the app.</li>
+    </ol>
+
+    <div class="note">
+      <strong>The cable matters.</strong> Over Bluetooth or the 2.4&nbsp;GHz dongle
+      the AK980 exposes only its typing interface — the vendor channel that
+      carries every configuration command simply is not there. That is a decision
+      in the keyboard's firmware, and no software on the Mac can work around it.
+    </div>
+  </section>
+
+  <section>
+    <h2>Or build it yourself</h2>
+    <p class="secondary">Needs macOS 13+ and the Xcode command line tools.</p>
+    <pre><code id="clone-cmd">git clone https://github.com/OWNER/REPO.git
+cd REPO
+./Tools/build-app.sh
+open ~/Applications/"Ajazz Control.app"</code></pre>
+  </section>
+
+  <section>
+    <h2>No driver involved</h2>
+    <p class="secondary">
+      The AK980 V2 runs a Sonix SN32F299 and enumerates under Microdia's USB
+      vendor id. Every configuration command travels over a vendor-defined HID
+      collection, and macOS lets ordinary userspace processes talk to those
+      through IOHIDManager — no kernel extension, no system extension, no
+      entitlement, no disabled SIP, no <code>sudo</code>. The Windows "driver" is
+      a configuration app calling <code>HidD_SetFeature</code>; this is the same
+      app written in Swift.
+    </p>
+    <p class="secondary">
+      The protocol was worked out from scratch. The findings are written up in
+      <a href="PROTOCOL.md">docs/PROTOCOL.md</a> — including the part nobody else
+      has documented: on macOS the screen transfer has to be <em>split</em>
+      across two HID collections, control frames on one and pixel blocks on the
+      other, or the firmware never commits the image.
+    </p>
+  </section>
+
+</div>
+
+<footer>
+  MIT licensed · not affiliated with, endorsed by, or supported by AJAZZ<br>
+  Scoreboard data from ESPN's public endpoints and the jolpi.ca Ergast mirror
+</footer>
+
+<script>
+// Work out which repository this page belongs to from its own URL, so the
+// links keep working under any account or repo name without being edited.
+(function () {
+  var owner = 'OWNER', repo = 'REPO';
+  var host = location.hostname;
+  if (/\.github\.io$/.test(host)) {
+    owner = host.replace(/\.github\.io$/, '');
+    var seg = location.pathname.split('/').filter(Boolean);
+    repo = seg.length ? seg[0] : owner + '.github.io';
+  }
+
+  var base = 'https://github.com/' + owner + '/' + repo;
+  var dl = document.getElementById('download');
+  dl.href = base + '/releases/latest';
+  document.getElementById('all-releases').href = base + '/releases';
+  document.getElementById('source-link').href = base;
+  document.getElementById('clone-cmd').textContent =
+    'git clone ' + base + '.git\n' +
+    'cd ' + repo + '\n' +
+    './Tools/build-app.sh\n' +
+    'open ~/Applications/"Ajazz Control.app"';
+
+  if (owner === 'OWNER') return;   // opened from a local file; nothing to fetch
+
+  // Point the button straight at the asset and say which version it is.
+  fetch('https://api.github.com/repos/' + owner + '/' + repo + '/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (release) {
+      var asset = (release.assets || []).filter(function (a) {
+        return /\.zip$/i.test(a.name);
+      })[0];
+      if (asset) {
+        dl.href = asset.browser_download_url;
+        document.getElementById('download-label').textContent =
+          'Download ' + release.tag_name + ' for macOS';
+        var mb = (asset.size / 1048576).toFixed(1);
+        var when = new Date(release.published_at).toLocaleDateString(undefined, {
+          year: 'numeric', month: 'long', day: 'numeric'
+        });
+        document.getElementById('release-meta').innerHTML =
+          'Universal · Apple silicon and Intel · macOS 13+ · ' +
+          mb + '&nbsp;MB · released ' + when;
+      }
+    })
+    .catch(function () {
+      // Rate-limited or no release yet: the /releases/latest link still works.
+    });
+})();
+</script>
+
+</body>
+</html>

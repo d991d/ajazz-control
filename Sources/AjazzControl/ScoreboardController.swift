@@ -1,0 +1,149 @@
+import Foundation
+import SwiftUI
+import AjazzKit
+import SportsKit
+
+@MainActor
+final class ScoreboardController: ObservableObject {
+
+    @Published var settings: ScoreboardSettings { didSet { settings.save(); restart() } }
+    @Published private(set) var status = "Starting…"
+    @Published private(set) var lastPush: Date?
+    @Published private(set) var keyboardFound = false
+
+    /// All device I/O belongs to the DeviceController, so the scoreboard's
+    /// timer cannot collide with a pane the user is using.
+    private weak var device: DeviceController?
+    private var screenGeneration = 0
+
+    private var loop: Task<Void, Never>?
+    /// What the scoreboard last put on the panel. Uploading takes a couple of
+    /// seconds and writes to flash, so we only push when the content changes.
+    private var lastSignature: String?
+    private var lastClockSync: Date?
+
+    init() {
+        settings = ScoreboardSettings.load()
+    }
+
+    /// Hand the controller its device. Starting the loop waits for this: a tick
+    /// without a device would do nothing but report a failure.
+    func attach(to device: DeviceController) {
+        guard self.device == nil else { return }
+        self.device = device
+        screenGeneration = device.screenGeneration
+        restart()
+    }
+
+    // MARK: - Loop
+
+    private func restart() {
+        loop?.cancel()
+        guard device != nil else { return }
+        guard settings.enabled else {
+            status = "Paused"
+            return
+        }
+        // Settings changed, so whatever is on the panel may no longer be what
+        // these settings ask for.
+        lastSignature = nil
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.tick()
+                let seconds = await MainActor.run { self?.settings.refreshSeconds ?? 45 }
+                try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
+            }
+        }
+    }
+
+    /// Force a repaint, whatever is currently on the panel.
+    func refreshNow() {
+        lastSignature = nil
+        Task { await tick() }
+    }
+
+    private func tick() async {
+        guard let device else { return }
+
+        // Someone else painted the panel — a picture from the Screen pane, say.
+        // The scoreboard's last image is gone, so it has to send again even
+        // though the scores have not moved.
+        if device.screenGeneration != screenGeneration {
+            screenGeneration = device.screenGeneration
+            lastSignature = nil
+        }
+
+        let settings = self.settings
+        let service = ScoreboardService(competitions: settings.competitions,
+                                        includeF1: settings.includeF1)
+        var cards = await service.cards()
+
+        if !settings.idleClock {
+            cards = cards.filter { if case .idle = $0 { return false }; return true }
+        }
+        guard !cards.isEmpty else {
+            status = "Nothing on"
+            return
+        }
+
+        status = summary(of: cards)
+
+        let signature = cards.map(signatureFor).joined(separator: "|")
+        guard signature != lastSignature else { return }
+
+        let renderer = ScoreboardRenderer()
+        let frames = cards.count == 1
+            ? [renderer.render(cards[0])]
+            : cards.map { renderer.render($0).withDelay(settings.cardSeconds * 1000) }
+
+        let syncClock = settings.syncClockHourly
+            && (lastClockSync.map { Date().timeIntervalSince($0) > 3600 } ?? true)
+
+        let ok = await device.pushScoreboard(frames: frames, syncClock: syncClock)
+
+        keyboardFound = ok
+        if ok {
+            lastSignature = signature
+            screenGeneration = device.screenGeneration
+            lastPush = Date()
+            if syncClock { lastClockSync = Date() }
+        } else {
+            status = "Keyboard not connected"
+            // Do not remember the signature: retry once it is plugged back in.
+            lastSignature = nil
+        }
+    }
+
+    // MARK: - Presentation
+
+    private func summary(of cards: [Card]) -> String {
+        guard let first = cards.first else { return "Nothing on" }
+        let extra = cards.count > 1 ? "  +\(cards.count - 1)" : ""
+        switch first {
+        case let .match(m):
+            if let h = m.home.score, let a = m.away.score {
+                return "\(m.home.abbreviation) \(h)–\(a) \(m.away.abbreviation)\(extra)"
+            }
+            return "\(m.home.abbreviation) vs \(m.away.abbreviation)\(extra)"
+        case let .race(r):
+            return "F1 · " + (r.positions.first.map { "\($0.driver)" } ?? r.name) + extra
+        case let .idle(i):
+            return i.headline
+        }
+    }
+
+    /// Two cards with the same signature look identical on the panel.
+    private func signatureFor(_ card: Card) -> String {
+        switch card {
+        case let .match(m):
+            return "\(m.league)/\(m.home.abbreviation)\(m.home.score ?? -1)"
+                + "-\(m.away.abbreviation)\(m.away.score ?? -1)/\(m.detail)"
+        case let .race(r):
+            return "f1/\(r.name)/\(r.status)/" + r.positions.map(\.driver).joined(separator: ",")
+        case let .idle(i):
+            // Minute resolution: the clock card only needs redrawing that often.
+            let minute = Int(Date().timeIntervalSince1970 / 60)
+            return "idle/\(i.headline)/\(minute)"
+        }
+    }
+}

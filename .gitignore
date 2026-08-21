@@ -1,0 +1,32 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+
+# Build output
+dist/
+*.app
+*.icns
+*.iconset/
+
+# Captures and scratch from protocol work
+*.pcapng
+*.pcap
+diag*.txt
+timetest.txt
+build_errors.txt
+orient-*.png
+orient-*.gif
+scanmap.*
+sports-preview-*.png
+vendor.gif
+_to_delete/
+
+# macOS
+.DS_Store
+
+# stray
+....

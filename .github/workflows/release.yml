@@ -1,0 +1,76 @@
+name: Release
+
+# Tagging is the release: push v1.2.3 and the built app appears on the
+# Releases page, which is what the download page links to.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "value=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the app
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          UNIVERSAL: "1"
+          DEST: dist
+        run: ./Tools/build-app.sh
+
+      # ditto, not zip: it is the only archiver that preserves the bundle's
+      # symlinks and resource forks intact.
+      - name: Package
+        run: |
+          cd dist
+          ditto -c -k --keepParent "Ajazz Control.app" ../Ajazz-Control.zip
+          cd ..
+          shasum -a 256 Ajazz-Control.zip | tee checksum.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ajazz-Control
+          path: Ajazz-Control.zip
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "### Ajazz Control ${{ steps.version.outputs.value }}"
+            echo
+            echo "Universal build for Apple silicon and Intel, macOS 13 or later."
+            echo
+            echo "**Install:** unzip, drag to Applications, then right-click the"
+            echo "app and choose Open the first time — it is not notarised."
+            echo
+            echo "Connect the keyboard with the USB-C cable. Over Bluetooth or the"
+            echo "dongle it exposes only the typing interface and cannot be configured."
+            echo
+            echo '```'
+            cat checksum.txt
+            echo '```'
+          } > notes.md
+          gh release create "${GITHUB_REF_NAME}" Ajazz-Control.zip \
+            --title "Ajazz Control ${{ steps.version.outputs.value }}" \
+            --notes-file notes.md
