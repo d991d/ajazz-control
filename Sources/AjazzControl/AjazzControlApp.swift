@@ -19,12 +19,14 @@ struct AjazzControlApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var device = DeviceController()
     @StateObject private var scoreboard = ScoreboardController()
+    @StateObject private var shortcuts = ShortcutStore()
 
     var body: some Scene {
         WindowGroup("Ajazz Control") {
             RootView()
                 .environmentObject(device)
                 .environmentObject(scoreboard)
+                .environmentObject(shortcuts)
                 .frame(minWidth: 860, minHeight: 560)
                 .task { scoreboard.attach(to: device) }
         }
@@ -55,6 +57,7 @@ enum Pane: String, CaseIterable, Identifiable {
     case lighting = "Lighting"
     case keys = "Keys"
     case screen = "Screen"
+    case shortcuts = "Shortcuts"
     case scoreboard = "Live Sport"
     case settings = "Settings"
 
@@ -65,6 +68,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .lighting:   return "lightbulb"
         case .keys:       return "keyboard"
         case .screen:     return "photo"
+        case .shortcuts:  return "command"
         case .scoreboard: return "sportscourt"
         case .settings:   return "gearshape"
         }
@@ -102,6 +106,7 @@ struct RootView: View {
                     case .lighting:   LightingView()
                     case .keys:       KeysView()
                     case .screen:     ScreenView()
+                    case .shortcuts:  ShortcutsView()
                     case .scoreboard: ScoreboardView()
                     case .settings:   SettingsPaneView()
                     }
