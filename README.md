@@ -4,8 +4,8 @@
 
 # Ajazz Control
 
-**Configure the AJAZZ AK980 V2 from macOS — lighting, screen, keys, clock,
-and live sports scores on the keyboard's TFT panel.**
+**Configure the AJAZZ AK980 V2 from macOS — lighting, the TFT screen, key
+remapping, shortcuts, and live sports scores on the keyboard itself.**
 
 [**Download the app →**](https://github.com/d991d/ajazz-control/releases/latest)
 
@@ -41,12 +41,34 @@ SIP, no `sudo`. The Windows "driver" is a configuration app calling
 | **Live sport** | Scores pushed to the panel automatically — F1, Premier League, Champions League, La Liga, Serie A, Bundesliga, Ligue 1, MLS, NFL, NHL, ATP, WTA |
 | **Clock** | Set the keyboard's clock and date from the Mac |
 | **Keys** | Per-key colours and remapping across the full 97-key layout |
-| **Settings** | Win-key lock, Alt+F4 / Alt+Tab lock, Fn behaviour, sleep timeout |
+| **Shortcuts** | Bind a key combination to an app, a file or link, the music, or an AppleScript |
+| **Settings** | Win-key lock, Alt+F4 / Alt+Tab lock, Fn behaviour, sleep timeout, Num Lock indicator |
 
-The live-sport panel is the part that does not exist on Windows either. It polls
-public scoreboard feeds and repaints the screen only when something actually
-changes — a goal, a lap, a different match — because every repaint writes to the
-keyboard's flash.
+Two of these do not exist in the Windows software either.
+
+**Live sport** polls public scoreboard feeds and repaints the panel only when
+something actually changes — a goal, a lap, a different match — because every
+repaint writes to the keyboard's flash.
+
+**Shortcuts** binds a system-wide key combination to opening an app, opening a
+file or web page, controlling the music, or running a short AppleScript. The
+music controls go to whichever of Spotify or Apple Music is *actually playing*,
+rather than guessing at one of them.
+
+The two combine into something the keyboard cannot do alone: macOS ignores F13
+to F20 completely, so remapping a key to one of those and binding it here gives
+you a genuine macro key that can clash with nothing.
+
+## It remembers your setup
+
+Switching the keyboard between USB, Bluetooth and the 2.4 GHz dongle makes the
+firmware reload its own defaults — the AJAZZ startup animation returns and your
+picture is gone. Unplugging does the same. The keyboard keeps no record of what
+you configured.
+
+So the Mac does. Your lighting, behaviour settings, clock and picture are stored
+on disk and sent again a couple of seconds after the keyboard reappears, which
+also means they survive quitting the app and rebooting.
 
 ## Install
 
@@ -60,10 +82,14 @@ The app is not notarised by Apple, so the first launch needs one extra step:
 
 ### Connection
 
-**Use the USB-C cable.** Over Bluetooth or the 2.4 GHz dongle the keyboard
-exposes only its typing interface — the vendor collection that carries every
-configuration command is not there, so nothing can reach it. This is a firmware
-decision, not a limitation of this app.
+**Use the USB-C cable.** Over Bluetooth the keyboard exposes only its typing
+interface — the vendor collection that carries every configuration command is
+not there, so nothing can reach it. This is a firmware decision, not a
+limitation of this app. The 2.4 GHz dongle is unconfirmed either way; if you
+try it, [say so](https://github.com/d991d/ajazz-control/issues).
+
+Shortcuts are the exception: they are hot keys registered with macOS, so they
+work over any connection, including Bluetooth.
 
 ## Build it yourself
 
@@ -113,13 +139,20 @@ other public source has:
 - **Feature read-back byte 3 is a status oracle**: `0x01` accepted, `0xFF`
   rejected. Nearly the whole protocol was mapped by sending candidate packets
   and reading that byte.
+- **A frame delay is one byte in units of 2 ms**, so the longest a frame can be
+  held is 510 ms. A card meant to sit there for six seconds has to be sent
+  twelve times over.
+- **macOS never sets the Num Lock LED bit**, because macOS has no Num Lock — the
+  keypad is always numeric. That is why the indicator on the panel stays dark on
+  a Mac while the same keyboard toggles it happily on Windows. The app can send
+  that report itself.
 
 ## Layout
 
 ```
 Sources/AjazzKit      IOKit transport and pure, testable packet builders
 Sources/SportsKit     Scoreboard feeds and the 240x135 renderer
-Sources/AjazzControl  The SwiftUI app
+Sources/AjazzControl  The SwiftUI app, including the hot-key machinery
 Sources/ajazzctl      Command-line tool and protocol probes
 Tools/                Shell probes used during reverse engineering
 docs/                 Protocol notes, capture method, download page

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ajazz Control — AK980 V2 for macOS</title>
-<meta name="description" content="Configure the AJAZZ AK980 V2 from macOS: lighting, the TFT screen, key remapping, and live sports scores on the keyboard panel.">
+<meta name="description" content="Configure the AJAZZ AK980 V2 from macOS: lighting, the TFT screen, key remapping, shortcuts, and live sports scores on the keyboard panel.">
 <link rel="icon" href="icon.png">
 <meta property="og:title" content="Ajazz Control">
 <meta property="og:description" content="Configure the AJAZZ AK980 V2 from macOS. No driver required.">
@@ -156,7 +156,7 @@
   <h1>Ajazz Control</h1>
   <p class="tagline">
     Configure the AJAZZ AK980 V2 from macOS — lighting, the TFT screen, key
-    remapping, and live sports scores on the keyboard itself.
+    remapping, shortcuts, and live sports scores on the keyboard itself.
   </p>
 
   <div class="cta">
@@ -194,14 +194,41 @@
         <p>Per-key colours and remapping across the full 97-key layout.</p>
       </div>
       <div class="card">
-        <h3><span class="dot" style="background:#f5b43c"></span>Clock</h3>
+        <h3><span class="dot" style="background:#f5b43c"></span>Shortcuts</h3>
+        <p>Bind a key combination to an app, a file or link, an AppleScript — or the music, which follows whichever of Spotify and Apple Music is actually playing.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:#22c1c3"></span>Clock</h3>
         <p>Set the keyboard's clock and date from the Mac, and keep them in sync.</p>
       </div>
       <div class="card">
         <h3><span class="dot" style="background:#8fa3bf"></span>Behaviour</h3>
-        <p>Win-key lock, Alt+F4 and Alt+Tab lock, Fn layer behaviour, sleep timeout.</p>
+        <p>Win-key lock, Alt+F4 and Alt+Tab lock, Fn layer, sleep timeout, and the Num Lock icon macOS never lights.</p>
       </div>
     </div>
+  </section>
+
+  <section>
+    <h2>Two things the Windows app cannot do</h2>
+    <p class="secondary">
+      <strong>Live scores on the keyboard.</strong> It watches public scoreboard
+      feeds and repaints the panel only when something actually changes — a goal,
+      a lap, a different match — because every repaint writes to the keyboard's
+      flash.
+    </p>
+    <p class="secondary">
+      <strong>Macro keys that cannot clash.</strong> macOS ignores F13 to F20
+      entirely. Remap a key on the keyboard to one of those, bind it in the
+      Shortcuts pane, and you have a dedicated macro key nothing else in the
+      system will ever claim.
+    </p>
+    <p class="secondary">
+      There is a third, quieter one. Switching the keyboard between USB,
+      Bluetooth and the dongle makes the firmware reload its own defaults and
+      your picture disappears — the keyboard remembers nothing. The app stores
+      your lighting, settings and picture on the Mac and sends them again a
+      couple of seconds after the keyboard comes back.
+    </p>
   </section>
 
   <section>
@@ -214,10 +241,14 @@
     </ol>
 
     <div class="note">
-      <strong>The cable matters.</strong> Over Bluetooth or the 2.4&nbsp;GHz dongle
-      the AK980 exposes only its typing interface — the vendor channel that
-      carries every configuration command simply is not there. That is a decision
-      in the keyboard's firmware, and no software on the Mac can work around it.
+      <strong>The cable matters.</strong> Over Bluetooth the AK980 exposes only
+      its typing interface — the vendor channel that carries every configuration
+      command simply is not there. That is a decision in the keyboard's firmware,
+      and no software on the Mac can work around it. The 2.4&nbsp;GHz dongle is
+      untested either way.
+      <br><br>
+      Shortcuts are the exception: they are hot keys registered with macOS
+      itself, so they work over any connection.
     </div>
   </section>
 
