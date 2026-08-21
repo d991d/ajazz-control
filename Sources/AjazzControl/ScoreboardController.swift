@@ -62,8 +62,13 @@ final class ScoreboardController: ObservableObject {
         lastSignature = nil
         loop = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.tick()
-                let seconds = await MainActor.run { self?.settings.refreshSeconds ?? 45 }
+                // Take a strong reference for the length of one pass. Reading
+                // the weak binding from the nested MainActor.run closure is a
+                // concurrent read of a var, which Swift 5.10 rejects; and if the
+                // controller has gone, there is nothing left to poll for.
+                guard let self else { return }
+                await self.tick()
+                let seconds = await MainActor.run { self.settings.refreshSeconds }
                 try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
             }
         }

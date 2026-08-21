@@ -82,7 +82,11 @@ final class DeviceController: ObservableObject {
 
         checkConnection()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkConnection() }
+            // Unwrap here rather than inside the Task: a weak capture is a
+            // mutable binding, and reading one from concurrent code is an error
+            // from Swift 5.10 on.
+            guard let self else { return }
+            Task { @MainActor in self.checkConnection() }
         }
         restartLocks()
     }
@@ -106,7 +110,8 @@ final class DeviceController: ObservableObject {
         // has to be put back. Every 1.5s is often enough not to be noticed and
         // rare enough to cost anything.
         lockTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refreshLocks() }
+            guard let self else { return }
+            Task { @MainActor in self.refreshLocks() }
         }
     }
 
@@ -231,9 +236,15 @@ final class DeviceController: ObservableObject {
         Task {
             var message: String
             do {
+                // The progress callback fires on the device queue and hops to
+                // the main actor to update the bar. It takes an unowned-style
+                // constant rather than reading the weak binding from inside the
+                // Task, which Swift 5.10 rejects as a concurrent read of a var.
                 let committed = try await withKeyboard { [weak self] keyboard -> Bool in
                     try keyboard.pushScreen(frames: frames) { progress in
-                        Task { @MainActor in self?.uploadProgress = progress.fraction }
+                        guard let self else { return }
+                        let fraction = progress.fraction
+                        Task { @MainActor in self.uploadProgress = fraction }
                     }
                 }
                 message = committed

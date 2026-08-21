@@ -2,6 +2,12 @@ name: Build
 
 # Every push gets compiled and tested, so a broken commit is obvious before
 # anyone tries to tag it.
+#
+# macos-15 rather than macos-14 deliberately: 14 ships Swift 5.10, which lacks
+# the region-based isolation analysis that lets the newer compiler prove a
+# capture safe. Code that built fine locally failed here three times over that
+# gap alone. Matching the runner to a current toolchain means CI disagrees with
+# your Mac about real problems, not about compiler versions.
 on:
   push:
     branches: ["main"]
@@ -9,7 +15,7 @@ on:
 
 jobs:
   test:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: swift build -c release
