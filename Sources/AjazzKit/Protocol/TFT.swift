@@ -132,6 +132,12 @@ public enum TFT {
         public static let ak980 = Geometry()
     }
 
+    /// The frame table stores each delay as one byte in units of 2 ms, so the
+    /// longest a single frame can be held is 255 x 2 = 510 ms. Anything longer
+    /// has to be expressed as repeated frames — see `expandForDwell`.
+    public static let delayUnitMilliseconds = 2
+    public static let maxFrameDelayMilliseconds = 255 * delayUnitMilliseconds
+
     public static let chunkPayloadBytes = 28
     public static let bulkChunkBytes = 4096
     public static let interChunkDelay: TimeInterval = 0.002
@@ -214,6 +220,54 @@ public enum TFT {
                     out.append(UInt8(value >> 8))
                 }
             }
+        }
+        return out
+    }
+
+    /// Repeat any frame that asks to be held longer than one delay byte allows.
+    ///
+    /// A scoreboard card wants to sit there for six seconds; the format tops out
+    /// at 510 ms. Without this the delay silently clamps and every card flicks
+    /// past in half a second. The fix is simply to send the same picture several
+    /// times in a row.
+    ///
+    /// Each repeat costs a full frame of pixels — and upload time — so
+    /// `maxFrames` is a hard ceiling. When the request does not fit, every
+    /// frame's dwell is scaled down together rather than truncating the list,
+    /// which keeps all the cards on screen and just shortens them.
+    public static func expandForDwell(_ frames: [DecodedFrame],
+                                      maxFrames: Int) -> [DecodedFrame] {
+        // A still is a single frame with delay 0 and must stay that way.
+        guard frames.count > 1, maxFrames > frames.count else { return frames }
+
+        func repeats(for delay: Int) -> Int {
+            guard delay > maxFrameDelayMilliseconds else { return 1 }
+            return (delay + maxFrameDelayMilliseconds - 1) / maxFrameDelayMilliseconds
+        }
+
+        var counts = frames.map { repeats(for: $0.delayMilliseconds) }
+        var total = counts.reduce(0, +)
+
+        // Too many: shrink everything proportionally, never below one each.
+        if total > maxFrames {
+            let scale = Double(maxFrames) / Double(total)
+            counts = counts.map { max(1, Int((Double($0) * scale).rounded(.down))) }
+            total = counts.reduce(0, +)
+            // Rounding down can leave room; hand it back to the longest cards.
+            var index = 0
+            while total < maxFrames, index < counts.count {
+                counts[index] += 1
+                total += 1
+                index += 1
+            }
+        }
+
+        var out: [DecodedFrame] = []
+        out.reserveCapacity(total)
+        for (frame, count) in zip(frames, counts) {
+            let each = min(maxFrameDelayMilliseconds,
+                           max(delayUnitMilliseconds, frame.delayMilliseconds / count))
+            for _ in 0..<count { out.append(frame.withDelay(each)) }
         }
         return out
     }

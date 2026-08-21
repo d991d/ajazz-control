@@ -109,6 +109,11 @@ struct ScoreboardView: View {
                 The screen is only rewritten when something actually changes — a \
                 new score, a different match. Re-sending an identical picture \
                 would write to the keyboard's flash for no reason.
+
+                The panel holds each frame for at most half a second, so a \
+                longer dwell is built by sending the same card several times. \
+                That costs upload time, so with several matches on at once the \
+                app shortens the dwell to keep every card in the rotation.
                 """)
                 .font(.caption)
                 .foregroundStyle(.secondary)

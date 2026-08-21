@@ -59,7 +59,7 @@ public struct ScoreboardService {
         if includeF1, let race = try? await f1.lastRace() {
             recent.append(.race(race))
         }
-        if !recent.isEmpty { return Array(recent.prefix(6)) }
+        if !recent.isEmpty { return Array(recent.prefix(4)) }
 
         // Nothing today. Widen the window and show what is coming.
         if lookaheadDays > 0 {

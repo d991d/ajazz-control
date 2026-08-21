@@ -286,7 +286,13 @@ public final class Keyboard {
     public func pushScreen(frames: [DecodedFrame],
                            geometry: TFT.Geometry = .ak980,
                            retries: Int = 3,
+                           maxFrames: Int? = nil,
                            progress: ((UploadProgress) -> Void)? = nil) throws -> Bool {
+        // A delay byte cannot express more than 510 ms, so anything asking to be
+        // held longer becomes repeated frames. Doing it here means no caller has
+        // to know that, and none of them can forget.
+        let frames = TFT.expandForDwell(frames, maxFrames: maxFrames ?? geometry.maxFrames)
+
         for attempt in 1...max(1, retries) {
             if attempt > 1 { Thread.sleep(forTimeInterval: 0.4) }
             if try uploadScreen(frames: frames, geometry: geometry,

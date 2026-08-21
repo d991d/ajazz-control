@@ -252,6 +252,15 @@ final class DeviceController: ObservableObject {
         }
     }
 
+    /// How many frames a scoreboard upload may use.
+    ///
+    /// Holding a card for six seconds means repeating it twelve times, because
+    /// one delay byte tops out at 510 ms — and every repeat is another 65 KB up
+    /// the wire. This ceiling keeps a four-card rotation to a few seconds of
+    /// upload; `expandForDwell` shortens the dwell to fit rather than dropping
+    /// cards.
+    static let scoreboardFrameBudget = 24
+
     /// The scoreboard repainting itself. Quiet by design: it runs on a timer,
     /// so it neither takes over the status bar nor counts as the user painting
     /// over the panel.
@@ -259,7 +268,8 @@ final class DeviceController: ObservableObject {
         do {
             return try await withKeyboard { keyboard -> Bool in
                 if syncClock { try? keyboard.syncTime() }
-                return try keyboard.pushScreen(frames: frames)
+                return try keyboard.pushScreen(frames: frames,
+                                               maxFrames: DeviceController.scoreboardFrameBudget)
             }
         } catch {
             return false
