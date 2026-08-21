@@ -78,16 +78,19 @@ public enum TFT {
         /// If images ever come out doubled again, unplug and replug the
         /// keyboard before changing any geometry.
         public var width: Int
-        /// Rows in the panel's framebuffer. CONFIRMED 240.
+        /// Rows in the panel's framebuffer. CONFIRMED 135.
         public var height: Int
         public var maxFrames: Int
         /// Bytes of header before the pixels.
         ///
-        /// The vendor object initialises `gif_headlength` to 256 and the
-        /// **chunked** path honours it — but the bulk path does not. Confirmed
-        /// on hardware: with 256 the image came out shifted by half a row; with
-        /// 0 the test pattern renders correctly. Left configurable because the
-        /// chunked path, if it is ever usable, still wants 256.
+        /// The vendor object initialises `gif_headlength` to 256, and 256 is
+        /// what works: the region holds the frame count at byte 0 and the
+        /// per-frame delays from byte 1, and images render correctly with it.
+        ///
+        /// An earlier note here claimed the bulk path wanted 0 because 256
+        /// shifted the image by half a row. That was the doubled-image era, and
+        /// the real cause was stale panel state cleared by a power cycle.
+        /// Left configurable, but do not change it to chase a rendering fault.
         public var pixelHeaderBytes: Int
         /// CONFIRMED little-endian: sending big-endian rendered red as purple
         /// and blue as green, exactly the swapped-byte signature.

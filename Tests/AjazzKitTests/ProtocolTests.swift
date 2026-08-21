@@ -84,10 +84,14 @@ final class ProtocolTests: XCTestCase {
 
     /// Transcribed from the vendor binary (fcn.0042b190), not from our builder.
     /// Data packets carry no 0x04 magic: payload byte 0 is the mode itself.
+    ///
+    /// `breath` is 0x07, not the 0x06 this once asserted. The Windows UI lists
+    /// "LED Off" last, which makes every effect look one lower than it is; on
+    /// the wire Off is 0x00 and the rest shift up. Confirmed on hardware.
     func testLightingDataLayout() {
         let frame = Wire.rgbModeData(mode: .breath, red: 0x11, green: 0x22, blue: 0x33,
                                      rainbow: true, brightness: 9, speed: 9, direction: .up)
-        XCTAssertEqual(frame[1], 0x06, "mode id sits at payload byte 0, not the frame magic")
+        XCTAssertEqual(frame[1], 0x07, "mode id sits at payload byte 0, not the frame magic")
         XCTAssertEqual(frame[2], 0x11, "red")
         XCTAssertEqual(frame[3], 0x22, "green")
         XCTAssertEqual(frame[4], 0x33, "blue")
@@ -226,31 +230,38 @@ final class TFTTests: XCTestCase {
 
     func testRGB565ByteOrderIsSwitchable() {
         let rgba: [UInt8] = [0xFF, 0x00, 0x00, 0xFF]   // pure red -> 0xF800
+        // Byte order is explicit on both sides: the default is little-endian,
+        // so asking for big-endian has to be spelled out.
         let big = TFT.encodeRGB565(rgba: rgba, sourceWidth: 1, sourceHeight: 1,
-                                   geometry: TFT.Geometry(width: 1, height: 1))
+                                   geometry: TFT.Geometry(width: 1, height: 1, bigEndian: true))
         XCTAssertEqual(Array(big.prefix(2)), [0xF8, 0x00])
         let little = TFT.encodeRGB565(rgba: rgba, sourceWidth: 1, sourceHeight: 1,
                                       geometry: TFT.Geometry(width: 1, height: 1, bigEndian: false))
         XCTAssertEqual(Array(little.prefix(2)), [0x00, 0xF8])
     }
 
-    /// Hardware-confirmed geometry: the panel framebuffer is portrait 135x240,
-    /// the picture is written rotated, the bulk path takes no pixel header, and
-    /// RGB565 goes out little-endian.
+    /// Hardware-confirmed geometry.
+    ///
+    /// This test previously asserted a portrait 135x240 framebuffer with the
+    /// picture written rotated and no pixel header. All three were wrong — they
+    /// date from the period when uploads came out doubled and we blamed the
+    /// pixel arrangement. The real cause was stale panel state that a power
+    /// cycle cleared, and plain landscape 240x135 with a 256-byte header
+    /// renders correctly.
     func testConfirmedPanelGeometry() {
         let g = TFT.Geometry()
-        XCTAssertEqual(g.width, 135, "framebuffer row width")
-        XCTAssertEqual(g.height, 240, "framebuffer rows")
+        XCTAssertEqual(g.width, 240, "framebuffer row width")
+        XCTAssertEqual(g.height, 135, "framebuffer rows")
         XCTAssertEqual(g.visualWidth, 240, "landscape as viewed")
         XCTAssertEqual(g.visualHeight, 135)
-        XCTAssertEqual(g.pixelHeaderBytes, 0, "bulk path has no 256-byte header")
+        XCTAssertEqual(g.pixelHeaderBytes, 256, "frame table precedes the pixels")
         XCTAssertFalse(g.bigEndian, "little-endian confirmed on hardware")
         XCTAssertEqual(g.frameBytes, 64_800)
     }
 
-    /// A landscape source must come out rotated in the framebuffer: the
-    /// left-hand column of the picture becomes the last framebuffer row.
-    func testRotationMapsPictureIntoPortraitBuffer() {
+    /// The picture is written straight through, row-major, with no rearranging:
+    /// the left edge of the source is the left edge of the framebuffer.
+    func testLandscapeSourceMapsStraightThrough() {
         let g = TFT.Geometry()
         // 2x1 source: left pixel red, right pixel blue.
         let rgba: [UInt8] = [255, 0, 0, 255,  0, 0, 255, 255]
@@ -260,10 +271,34 @@ final class TFTTests: XCTestCase {
             let i = (py * g.width + px) * 2
             return UInt16(out[i]) | (UInt16(out[i + 1]) << 8)   // little-endian
         }
-        // Framebuffer row 0 corresponds to the picture's left edge -> red.
-        XCTAssertEqual(pixel(0, 0), 0xF800, "top framebuffer row is the picture's left edge")
-        // The last row corresponds to the picture's right edge -> blue.
-        XCTAssertEqual(pixel(0, g.height - 1), 0x001F, "last framebuffer row is the right edge")
+        XCTAssertEqual(pixel(0, 0), 0xF800, "the left edge stays on the left")
+        XCTAssertEqual(pixel(g.width - 1, 0), 0x001F, "the right edge stays on the right")
+    }
+
+    /// One delay byte holds at most 510 ms, so a longer dwell has to become
+    /// repeated frames rather than silently clamping.
+    func testLongDwellBecomesRepeatedFrames() {
+        let red = DecodedFrame(rgba: [255, 0, 0, 255], width: 1, height: 1,
+                               delayMilliseconds: 6000)
+        let blue = DecodedFrame(rgba: [0, 0, 255, 255], width: 1, height: 1,
+                                delayMilliseconds: 6000)
+
+        let expanded = TFT.expandForDwell([red, blue], maxFrames: 24)
+        XCTAssertEqual(expanded.count, 24, "six seconds each needs twelve frames each")
+        for frame in expanded {
+            XCTAssertLessThanOrEqual(frame.delayMilliseconds, TFT.maxFrameDelayMilliseconds)
+        }
+        let total = expanded.reduce(0) { $0 + $1.delayMilliseconds }
+        XCTAssertEqual(total, 12_000, "the whole loop still lasts twelve seconds")
+
+        // Over budget: every card shrinks together rather than any being dropped.
+        let four = TFT.expandForDwell([red, blue, red, blue], maxFrames: 24)
+        XCTAssertEqual(four.count, 24)
+
+        // A still is one frame and must stay one frame.
+        let still = DecodedFrame(rgba: [0, 0, 0, 255], width: 1, height: 1,
+                                 delayMilliseconds: 0)
+        XCTAssertEqual(TFT.expandForDwell([still], maxFrames: 24).count, 1)
     }
 
     func testHeaderRegionCarriesFrameCountAndDelays() {
