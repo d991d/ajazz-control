@@ -818,14 +818,7 @@ func commandSports() throws {
                                     includeF1: !args.has("no-f1"))
     let renderer = ScoreboardRenderer()
 
-    // A tiny run loop so the async fetch can complete in a command-line tool.
-    let semaphore = DispatchSemaphore(value: 0)
-    var cards: [Card] = []
-    Task {
-        cards = await service.cards()
-        semaphore.signal()
-    }
-    semaphore.wait()
+    let cards = runBlocking { await service.cards() }
 
     guard !cards.isEmpty else {
         print("Nothing to show.")
@@ -991,6 +984,34 @@ func commandSettings() throws {
         sleepMinutes: UInt8(args.int("sleep-minutes") ?? 5),
         keyResponseLevel: UInt8(args.int("response") ?? 3))
     print("Settings batch sent.")
+}
+
+// MARK: - Awaiting from a synchronous command
+
+/// Run an async operation from the synchronous world a command-line tool lives
+/// in, and hand back its result.
+///
+/// The obvious version — declare `var result`, assign it inside a `Task`, wait
+/// on a semaphore — is a data race, and from Swift 5.10 the compiler rejects it
+/// outright: "mutation of captured var in concurrently-executing code". It
+/// compiled locally on a newer toolchain and failed on CI, which is exactly the
+/// kind of thing CI is for. Boxing the value in a reference type keeps the
+/// assignment legal, and the semaphore still does the waiting.
+/// Somewhere for the Task to put its answer. At file scope because Swift will
+/// not let a type nested in a generic function use that function's `T`.
+private final class ResultBox<T>: @unchecked Sendable {
+    var value: T?
+}
+
+func runBlocking<T: Sendable>(_ work: @escaping @Sendable () async -> T) -> T {
+    let box = ResultBox<T>()
+    let semaphore = DispatchSemaphore(value: 0)
+    Task {
+        box.value = await work()
+        semaphore.signal()
+    }
+    semaphore.wait()
+    return box.value!
 }
 
 // MARK: - Lock indicators
