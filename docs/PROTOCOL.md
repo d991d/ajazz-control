@@ -226,3 +226,52 @@ blocks → `0x02` save. Roughly 143× faster and completely unproven.
 
 Each is one flag and one photograph of the panel. See `docs/CAPTURE.md` for the
 way to settle all three at once.
+
+## The 2.4 GHz dongle — channel present, framing unknown
+
+Investigated 2026-08-21, with the cable unplugged and the keyboard demonstrably
+awake (typing, backlight responding to its own controls).
+
+The dongle shares Bluetooth's product id `0xFEFE` but is not the same thing.
+Bluetooth exposes only the boot keyboard. The dongle enumerates as
+**"AJAZZ AK980 PRO 2.4G"** over USB transport and exposes two vendor
+collections:
+
+| Usage page | Usage | Reports |
+|---|---|---|
+| `0xFF59` | `0x61` | 64-byte Input + 64-byte Output |
+| `0xFF60` | `0x61` | 32-byte Input + 32-byte Output |
+
+Their full descriptors are 34 bytes each:
+
+```
+0xFF59  06 59 ff 09 61 a1 01 09 62 15 00 26 ff 00 95 40
+        75 08 81 02 09 63 15 00 26 ff 00 95 40 75 08 91 02 c0
+
+0xFF60  06 60 ff 09 61 a1 01 09 62 15 00 26 ff 00 95 20
+        75 08 81 02 09 63 15 00 26 ff 00 95 20 75 08 91 02 c0
+```
+
+**Neither declares a Feature report.** There is no `0xB1` item in either
+descriptor — only Input (`0x81 0x02`) and Output (`0x91 0x02`). Every control
+command in the wired protocol is a feature report, so the wired path is
+structurally impossible over this link regardless of opcodes.
+
+What was tried, all with writes that macOS accepted without error:
+
+- The lighting sequence as **output reports** on `0xFF59` and on `0xFF60`. No
+  change to the backlight on either.
+- The eight-variant RTC sweep over `0xFF59` as output reports. None of the eight
+  encodings moved the panel clock.
+- Listening on the input pipe of both collections. Nothing ever arrives,
+  including while typing.
+
+So the channel exists, accepts writes, and understands none of our packets.
+That agrees with the vendor binary, which carries distinct wireless builders:
+macros go out as `0x0B 0x1C` rather than the wired `0x09 0x1C`, and the clock
+carries an extra `0x0C 0x10`. The wireless protocol is a different dialect, not
+a different pipe.
+
+**Settling it requires a USB capture of the Windows software driving the
+keyboard over the dongle** — see [CAPTURE.md](CAPTURE.md). Guessing is
+exhausted: the plausible variations have been tried and rejected.

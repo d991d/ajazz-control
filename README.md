@@ -84,9 +84,18 @@ The app is not notarised by Apple, so the first launch needs one extra step:
 
 **Use the USB-C cable.** Over Bluetooth the keyboard exposes only its typing
 interface — the vendor collection that carries every configuration command is
-not there, so nothing can reach it. This is a firmware decision, not a
-limitation of this app. The 2.4 GHz dongle is unconfirmed either way; if you
-try it, [say so](https://github.com/d991d/ajazz-control/issues).
+not there, so nothing can reach it.
+
+The **2.4 GHz dongle** is more interesting, and now investigated. It *does*
+expose two vendor collections (`0xFF59` and `0xFF60`), so the channel exists —
+but neither declares a Feature report, and every control command in the wired
+protocol is a feature report. Sending the same commands as output reports, with
+the keyboard awake and typing, gets accepted by macOS and ignored by the
+firmware; an eight-variant sweep of the clock packet fared no better. The
+wireless protocol is a different dialect, which agrees with the vendor binary
+carrying separate wireless builders. Full notes in
+[docs/PROTOCOL.md](docs/PROTOCOL.md); finishing it needs a USB capture over the
+dongle, and [help is welcome](https://github.com/d991d/ajazz-control/issues).
 
 Shortcuts are the exception: they are hot keys registered with macOS, so they
 work over any connection, including Bluetooth.

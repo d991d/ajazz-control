@@ -52,6 +52,44 @@ public struct DeviceProfile: Sendable {
         verified: false
     )
 
+    /// INVESTIGATED 2026-08-21 on Davood's unit over the 2.4 GHz dongle.
+    ///
+    /// The dongle shares Bluetooth's product id, 0xFEFE, but is a different
+    /// animal: it enumerates as "AJAZZ AK980 PRO 2.4G" over USB transport and
+    /// **does** expose vendor collections, where Bluetooth exposes none.
+    ///
+    ///   0c45:fefe  usage page 0xFF59 usage 0x61   64-byte in + out
+    ///   0c45:fefe  usage page 0xFF60 usage 0x61   32-byte in + out
+    ///   0c45:fefe  usage page 0x000C usage 0x01   consumer controls
+    ///   0c45:fefe  usage page 0x0001 usage 0x06   boot keyboard
+    ///   0c45:fefe  usage page 0x0001 usage 0x02   mouse
+    ///
+    /// Both descriptors declare Input (0x81 0x02) and Output (0x91 0x02) and
+    /// **no Feature report at all** — there is no 0xB1 item in either. Every
+    /// control command we send over the cable is a feature report, so the wired
+    /// path cannot work here whatever the opcodes are.
+    ///
+    /// Sending the same commands as output reports on both pages was tried with
+    /// the keyboard demonstrably awake and typing: macOS accepted every write,
+    /// the firmware ignored all of them, and nothing ever came back on the input
+    /// pipe. The eight-variant RTC sweep was run over 0xFF59 too; none of the
+    /// eight landed.
+    ///
+    /// So the channel is real and the framing is not ours. That agrees with the
+    /// vendor binary, which carries separate wireless builders — macros go out
+    /// as 0x0B 0x1C rather than 0x09 0x1C, and the clock carries an extra
+    /// 0x0C 0x10. Settling it needs a USB capture of the Windows software
+    /// driving the keyboard over the dongle; guessing has been exhausted.
+    public static let ak980v2Dongle = DeviceProfile(
+        name: "AJAZZ AK980 V2 (2.4 GHz — vendor channel present, framing unknown)",
+        vendorID: 0x0C45,
+        productID: 0xFEFE,
+        controlUsagePage: 0xFF59,
+        ledCount: 128,
+        screen: nil,
+        verified: false
+    )
+
     /// CONFIRMED 2026-08-19 on Davood's unit over USB-C. The V2 is
     /// byte-for-byte the same USB identity as the documented PRO:
     ///
