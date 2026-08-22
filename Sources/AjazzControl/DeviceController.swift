@@ -92,6 +92,14 @@ final class DeviceController: ObservableObject {
     /// showing the factory animation until someone scored.
     @Published private(set) var connectionGeneration = 0
 
+    /// True while the live-sport rotation is running.
+    ///
+    /// It repaints itself after a reconnect, so restoring the stored picture on
+    /// top of it would just be a wasted upload the scoreboard immediately paints
+    /// over — and, if the picture is in the rotation, a duplicate of a card that
+    /// is already there.
+    var scoreboardOwnsScreen = false
+
     /// Put the last image back when the keyboard reappears.
     @Published var restoreScreenOnReconnect: Bool {
         didSet {
@@ -234,7 +242,8 @@ final class DeviceController: ObservableObject {
                 restored.append("clock")
             }
 
-            if let url = profile.screenURL,
+            if !scoreboardOwnsScreen,
+               let url = profile.screenURL,
                FileManager.default.fileExists(atPath: url.path),
                let frames = try? ImageLoader.load(path: url.path, maxFrames: 140) {
                 uploadProgress = 0
@@ -410,12 +419,6 @@ final class DeviceController: ObservableObject {
     /// so it neither takes over the status bar nor counts as the user painting
     /// over the panel.
     func pushScoreboard(frames: [DecodedFrame], syncClock: Bool) async -> Bool {
-        // The scoreboard owns the panel now and repaints itself on reconnect,
-        // so there is no stored picture left to put back.
-        if profile.screenFile != nil {
-            profile.screenFile = nil
-            profile.save()
-        }
         do {
             return try await withKeyboard { keyboard -> Bool in
                 if syncClock { try? keyboard.syncTime() }

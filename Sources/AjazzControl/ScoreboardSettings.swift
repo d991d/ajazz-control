@@ -26,6 +26,9 @@ struct ScoreboardSettings: Codable, Equatable {
     var cardSeconds = 6
     /// Put the clock on the screen when there is nothing on.
     var idleClock = true
+    /// Keep your own picture in the rotation alongside the scores, rather than
+    /// letting the scores replace it.
+    var includeMyPicture = false
     var syncClockHourly = true
 
     var competitions: [Competition] {

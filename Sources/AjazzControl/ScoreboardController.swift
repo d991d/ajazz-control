@@ -54,7 +54,8 @@ final class ScoreboardController: ObservableObject {
 
     private func restart() {
         loop?.cancel()
-        guard device != nil else { return }
+        guard let device else { return }
+        device.scoreboardOwnsScreen = settings.enabled
         guard settings.enabled else {
             status = "Paused"
             return
@@ -116,13 +117,29 @@ final class ScoreboardController: ObservableObject {
 
         status = summary(of: cards)
 
-        let signature = cards.map(signatureFor).joined(separator: "|")
+        // The picture is part of what is on screen, so toggling it has to count
+        // as a change — otherwise nothing would repaint until a score moved.
+        let pictureTag = settings.includeMyPicture
+            ? (device.profile.screenFile ?? "none") : "off"
+        let signature = pictureTag + "|" + cards.map(signatureFor).joined(separator: "|")
         guard signature != lastSignature else { return }
 
         let renderer = ScoreboardRenderer()
-        let frames = cards.count == 1
-            ? [renderer.render(cards[0])]
-            : cards.map { renderer.render($0).withDelay(settings.cardSeconds * 1000) }
+        let dwell = settings.cardSeconds * 1000
+
+        // Your own picture joins the rotation rather than being replaced by it.
+        // When it is in, the sport gets two slots instead of three: you asked
+        // for the picture to have screen time, so something has to give it up.
+        var frames: [DecodedFrame] = []
+        if let picture = myPictureFrame() {
+            frames.append(picture.withDelay(dwell))
+            frames += cards.prefix(2).map { renderer.render($0).withDelay(dwell) }
+        } else {
+            frames += cards.map { renderer.render($0).withDelay(dwell) }
+        }
+
+        // One thing on screen is a still, not a one-frame animation.
+        if frames.count == 1 { frames = [frames[0].withDelay(0)] }
 
         let syncClock = settings.syncClockHourly
             && (lastClockSync.map { Date().timeIntervalSince($0) > 3600 } ?? true)
@@ -141,6 +158,21 @@ final class ScoreboardController: ObservableObject {
             // Do not remember the signature: retry once it is plugged back in.
             lastSignature = nil
         }
+    }
+
+    /// The stored picture as a single frame, when it is meant to be in the
+    /// rotation.
+    ///
+    /// One frame, deliberately: an animated GIF sharing the screen with scores
+    /// would eat the whole frame budget and leave nothing for the matches. On
+    /// its own, with live sport switched off, it still animates in full.
+    private func myPictureFrame() -> DecodedFrame? {
+        guard settings.includeMyPicture,
+              let url = device?.profile.screenURL,
+              FileManager.default.fileExists(atPath: url.path),
+              let loaded = try? ImageLoader.load(path: url.path, maxFrames: 1)
+        else { return nil }
+        return loaded.first
     }
 
     // MARK: - Presentation

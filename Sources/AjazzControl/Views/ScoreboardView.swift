@@ -91,6 +91,24 @@ struct ScoreboardView: View {
                         }
                         GridRow {
                             Text("").gridColumnAlignment(.trailing)
+                            Toggle("Keep my picture in the rotation", isOn: Binding(
+                                get: { scoreboard.settings.includeMyPicture },
+                                set: { scoreboard.settings.includeMyPicture = $0 }))
+                        }
+                        GridRow {
+                            Text("").gridColumnAlignment(.trailing)
+                            Text("""
+                            Your uploaded picture takes a turn alongside the \
+                            scores instead of being replaced by them. The sport \
+                            gets two slots rather than three to make room. An \
+                            animated picture shows its first frame while it is \
+                            sharing; on its own it still animates in full.
+                            """)
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        GridRow {
+                            Text("").gridColumnAlignment(.trailing)
                             Toggle("Show what's coming up when nothing is on", isOn: Binding(
                                 get: { scoreboard.settings.idleClock },
                                 set: { scoreboard.settings.idleClock = $0 }))
