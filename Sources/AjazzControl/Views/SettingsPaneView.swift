@@ -105,8 +105,28 @@ struct SettingsPaneView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
+                        Toggle("Say hello on the keyboard's screen when the cable connects",
+                               isOn: Binding(
+                                get: { device.showStatusOnConnect },
+                                set: { device.showStatusOnConnect = $0 }))
+
+                        Text("""
+                        A card for a few seconds saying the cable is live, then \
+                        your picture or the scores come back. It only ever says \
+                        USB: on Bluetooth and the dongle there is no channel to \
+                        write to, so the moment you would most want to be told \
+                        which mode you are on is the moment we lose the ability \
+                        to say. The keyboard answers no questions either — no \
+                        battery level, no Mac or Windows layout state — so the \
+                        card shows only what is certain.
+                        """)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
                         HStack {
                             Button("Apply my setup now") { device.restoreProfile(force: true) }
+                                .disabled(device.busy || !device.connection.isConnected)
+                            Button("Show status now") { device.showStatusCard() }
                                 .disabled(device.busy || !device.connection.isConnected)
                             Spacer()
                             Text(summary).font(.caption).foregroundStyle(.secondary)

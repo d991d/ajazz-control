@@ -42,6 +42,39 @@ public struct ScoreboardRenderer {
         return frame(from: context)
     }
 
+    // MARK: - Status
+
+    /// A card about the keyboard itself, rather than about sport.
+    ///
+    /// Everything on it comes from the Mac. The keyboard reports nothing we can
+    /// ask it — firmware and battery queries both come back rejected, and the
+    /// vendor collection sends no unsolicited reports at all, so there is no way
+    /// to read the battery level or whether the keyboard is in Mac or Windows
+    /// layout mode. Rather than print a plausible-looking guess, this shows only
+    /// what is actually known to be true.
+    public func renderStatus(headline: String,
+                             detail: String,
+                             footer footerText: String) -> DecodedFrame {
+        let context = makeContext()
+        background(context)
+
+        let accent = rgb(0x3D, 0xDC, 0x84)
+
+        // A lit dot, because a coloured indicator reads as "live" at a glance
+        // from a keyboard's distance in a way that a word does not.
+        context.setFillColor(accent)
+        context.fillEllipse(in: CGRect(x: 18, y: 135 - 34, width: 11, height: 11))
+
+        text(headline, at: CGPoint(x: 38, y: 22), size: 21, weight: .bold,
+             color: .white, align: .left, in: context)
+        text(detail, at: CGPoint(x: 120, y: 62), size: 16, weight: .regular,
+             color: rgb(0xC8, 0xCE, 0xD6), align: .center, in: context)
+        text(footerText, at: CGPoint(x: 120, y: 100), size: 12, weight: .regular,
+             color: rgb(0x8A, 0x8F, 0x98), align: .center, in: context)
+
+        return frame(from: context)
+    }
+
     // MARK: - Match
 
     private func draw(_ match: Match, in ctx: CGContext) {

@@ -26,7 +26,7 @@ else
     BIN=".build/release"
 fi
 
-echo "building Ajazz Control $VERSION…"
+echo "building Ajazz Control $VERSION"
 swift build -c release $ARCHS --product AjazzControl
 swift build -c release $ARCHS --product ajazzctl
 
@@ -66,6 +66,14 @@ make_icon() {
 }
 
 make_icon || echo "  icon: could not be built, continuing without one"
+
+# --- bundled pictures -----------------------------------------------------
+# Already sized for the panel, so they upload as a single frame.
+if [ -d Resources/Pictures ]; then
+    mkdir -p "$APP/Contents/Resources/Pictures"
+    cp Resources/Pictures/* "$APP/Contents/Resources/Pictures/" 2>/dev/null || true
+    echo "  pictures: $(ls -1 Resources/Pictures | wc -l | tr -d ' ') included"
+fi
 
 
 cat > "$APP/Contents/Info.plist" <<PLIST

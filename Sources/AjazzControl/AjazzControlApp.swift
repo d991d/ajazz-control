@@ -28,7 +28,10 @@ struct AjazzControlApp: App {
                 .environmentObject(scoreboard)
                 .environmentObject(shortcuts)
                 .frame(minWidth: 860, minHeight: 560)
-                .task { scoreboard.attach(to: device) }
+                .task {
+                    scoreboard.attach(to: device)
+                    shortcuts.onKeyboardStatus = { [weak device] in device?.showStatusCard() }
+                }
         }
         .windowResizability(.contentMinSize)
 

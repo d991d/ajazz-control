@@ -63,6 +63,8 @@ struct ScreenView: View {
                 loadDropped(providers)
             }
 
+            BuiltInPictures { load($0) }
+
             HStack(spacing: 12) {
                 Button("Choose file…") { chooseFile() }
                 Button("Send to keyboard") { upload() }
@@ -153,5 +155,73 @@ struct ScreenView: View {
               let image = ctx.makeImage()
         else { return nil }
         return NSImage(cgImage: image, size: NSSize(width: geometry.width, height: geometry.height))
+    }
+}
+
+/// Pictures that ship with the app, already sized for the panel.
+///
+/// They live in the bundle's Resources/Pictures rather than being drawn in
+/// code, so adding another is a matter of dropping a file in — and each one is
+/// already 240x135, which means it uploads as a single frame and appears almost
+/// instantly.
+///
+/// Nothing shows here when the app is run straight from SwiftPM: there is no
+/// bundle to read, and that is fine, because the built binary always has one.
+struct BuiltInPictures: View {
+    let onPick: (URL) -> Void
+
+    private var pictures: [URL] {
+        guard let directory = Bundle.main.resourceURL?
+                .appendingPathComponent("Pictures", isDirectory: true),
+              let files = try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: nil)
+        else { return [] }
+        return files
+            .filter { ["png", "gif", "jpg", "jpeg"].contains($0.pathExtension.lowercased()) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    var body: some View {
+        let available = pictures
+        if !available.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Included").font(.callout).bold()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(available, id: \.path) { url in
+                            Button {
+                                onPick(url)
+                            } label: {
+                                VStack(spacing: 4) {
+                                    if let image = NSImage(contentsOf: url) {
+                                        Image(nsImage: image)
+                                            .resizable()
+                                            .aspectRatio(240.0 / 135.0, contentMode: .fit)
+                                            .frame(width: 96)
+                                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                                    }
+                                    Text(title(for: url))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .help("Load \(title(for: url))")
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+    }
+
+    /// "iran-lion-and-sun.png" reads better as "Iran Lion And Sun".
+    private func title(for url: URL) -> String {
+        url.deletingPathExtension().lastPathComponent
+            .replacingOccurrences(of: "-", with: " ")
+            .split(separator: " ")
+            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+            .joined(separator: " ")
     }
 }

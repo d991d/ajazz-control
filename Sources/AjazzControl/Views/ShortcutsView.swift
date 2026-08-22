@@ -192,6 +192,7 @@ private struct ActionEditor: View {
         case app = "Open app"
         case open = "Open file or link"
         case media = "Music"
+        case status = "Keyboard"
         case script = "AppleScript"
         var id: String { rawValue }
     }
@@ -201,6 +202,7 @@ private struct ActionEditor: View {
         case .launchApp:   return .app
         case .open:        return .open
         case .media:       return .media
+        case .keyboardStatus: return .status
         case .appleScript: return .script
         }
     }
@@ -216,13 +218,14 @@ private struct ActionEditor: View {
                     case .app:    action = .launchApp(path: "")
                     case .open:   action = .open(target: "")
                     case .media:  action = .media(command: .playPause)
+                    case .status: action = .keyboardStatus
                     case .script: action = .appleScript(source: "")
                     }
                 })) {
                 ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            .frame(width: 420)
+            .frame(width: 500)
 
             switch action {
             case let .launchApp(path):
@@ -262,6 +265,14 @@ private struct ActionEditor: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
+
+            case .keyboardStatus:
+                Text("""
+                Puts a card on the keyboard's own screen for a few seconds \
+                saying the cable is live, then puts back whatever was there.
+                """)
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             case let .appleScript(source):
                 TextEditor(text: Binding(

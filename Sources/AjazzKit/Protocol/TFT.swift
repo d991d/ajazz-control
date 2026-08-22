@@ -135,11 +135,19 @@ public enum TFT {
         public static let ak980 = Geometry()
     }
 
-    /// The frame table stores each delay as one byte in units of 2 ms, so the
-    /// longest a single frame can be held is 255 x 2 = 510 ms. Anything longer
-    /// has to be expressed as repeated frames — see `expandForDwell`.
+    /// The frame table stores each delay as one byte in units of 2 ms.
+    ///
+    /// The ceiling is **254**, not 255, and the missing value matters: the table
+    /// is pre-filled with 0xFF to mark slots that hold no frame, so a delay byte
+    /// of 0xFF is indistinguishable from padding. Asking for 510 ms produced
+    /// exactly that, and the firmware rendered a torn panel — part of one frame
+    /// over the remains of another.
+    ///
+    /// 508 ms it is. Anything longer is expressed as repeated frames; see
+    /// `expandForDwell`.
     public static let delayUnitMilliseconds = 2
-    public static let maxFrameDelayMilliseconds = 255 * delayUnitMilliseconds
+    public static let maxFrameDelayByte: UInt8 = 254
+    public static let maxFrameDelayMilliseconds = Int(maxFrameDelayByte) * delayUnitMilliseconds
 
     public static let chunkPayloadBytes = 28
     public static let bulkChunkBytes = 4096
@@ -297,7 +305,10 @@ public enum TFT {
                 if stream.count > 1 { stream[1] = 0 }
             } else {
                 for (index, delay) in delaysMilliseconds.enumerated() where 1 + index < stream.count {
-                    stream[1 + index] = UInt8(clamping: max(1, delay / 2))
+                    // Never 0xFF: that is this table's padding byte, and a frame
+                    // claiming it reads as "no frame here".
+                    let ticks = max(1, delay / delayUnitMilliseconds)
+                    stream[1 + index] = min(UInt8(clamping: ticks), maxFrameDelayByte)
                 }
             }
         }

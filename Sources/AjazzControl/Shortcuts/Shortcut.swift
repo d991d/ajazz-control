@@ -28,6 +28,7 @@ struct Shortcut: Codable, Identifiable, Equatable {
         case open(target: String)
         case appleScript(source: String)
         case media(command: MediaCommand)
+        case keyboardStatus
 
         var summary: String {
             switch self {
@@ -41,6 +42,8 @@ struct Shortcut: Codable, Identifiable, Equatable {
                 return line.count > 44 ? String(line.prefix(44)) + "…" : line
             case let .media(command):
                 return command.title
+            case .keyboardStatus:
+                return "Show status on the keyboard"
             }
         }
 
@@ -50,6 +53,7 @@ struct Shortcut: Codable, Identifiable, Equatable {
             case .open:        return "arrow.up.forward.square"
             case .appleScript: return "applescript"
             case let .media(command): return command.symbol
+            case .keyboardStatus: return "info.circle"
             }
         }
 
@@ -59,6 +63,7 @@ struct Shortcut: Codable, Identifiable, Equatable {
             case .open:        return "Open"
             case .appleScript: return "AppleScript"
             case .media:       return "Music"
+            case .keyboardStatus: return "Keyboard status"
             }
         }
     }

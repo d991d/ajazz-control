@@ -27,6 +27,10 @@ final class ShortcutStore: ObservableObject {
     /// What ran most recently, as a bit of reassurance that a key did something.
     @Published private(set) var lastFired: String?
 
+    /// Set by the app so a shortcut can reach the keyboard. The store has no
+    /// business owning a device connection, so it borrows one.
+    var onKeyboardStatus: (() -> Void)?
+
     private static let key = "kb.shortcuts"
 
     init() {
@@ -108,6 +112,10 @@ final class ShortcutStore: ObservableObject {
 
     func run(_ shortcut: Shortcut) {
         lastFired = shortcut.displayName
+        if case .keyboardStatus = shortcut.action {
+            onKeyboardStatus?()
+            return
+        }
         ShortcutRunner.run(shortcut.action)
     }
 }
@@ -143,6 +151,11 @@ enum ShortcutRunner {
 
         case let .media(command):
             runScript(mediaScript(command))
+
+        case .keyboardStatus:
+            // Handled by ShortcutStore, which can reach the device; there is
+            // nothing sensible this static runner could do with it.
+            break
         }
     }
 

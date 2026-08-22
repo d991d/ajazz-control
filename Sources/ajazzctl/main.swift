@@ -111,6 +111,8 @@ SCREEN  (unverified — expect to experiment)
 
 LIVE SPORT
   sports [--leagues eng.1,nfl,...] [--team "Man United"]
+                             [--seconds 6] [--cards 3]   dwell per card, and how
+                             many to rotate through
          [--seconds 6] [--no-f1] [--preview]
                              Fetch live scores and put them on the screen.
                              --preview writes PNGs instead, to check layouts.
@@ -558,7 +560,10 @@ func uploadFrames(_ requested: [DecodedFrame]) throws {
     // Stills go up as a single frame with delay 0, which is what the frame
     // table expects. The earlier duplication was a workaround for the malformed
     // config packet and is no longer needed.
-    let frames = requested
+    // A delay byte holds at most 508 ms, so a longer dwell becomes repeated
+    // frames. Bounded, because every repeat is another 65 KB up the wire.
+    let budget = args.int("max-frames") ?? min(12, geometry.maxFrames)
+    let frames = TFT.expandForDwell(requested, maxFrames: budget)
     let encoded = frames.map {
         TFT.encodeRGB565(rgba: $0.rgba, sourceWidth: $0.width, sourceHeight: $0.height, geometry: geometry)
     }
@@ -839,7 +844,12 @@ func commandSports() throws {
         }
     }
 
-    let frames = cards.map { renderer.render($0) }
+    // Give each card a dwell, and keep the rotation short. Without this every
+    // card carried delay 0, which the frame table stores as the minimum tick —
+    // nine cards flashing past at 2 ms each, which looks exactly like a fault.
+    let dwell = (args.int("seconds") ?? 6) * 1000
+    let wanted = args.int("cards") ?? 3
+    let frames = cards.prefix(max(1, wanted)).map { renderer.render($0).withDelay(dwell) }
 
     // --preview writes PNGs so layouts can be judged without the keyboard.
     if args.has("preview") {

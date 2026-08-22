@@ -15,6 +15,7 @@ import Foundation
 import SwiftUI
 import AppKit
 import AjazzKit
+import SportsKit
 
 /// The single point of contact with the keyboard.
 ///
@@ -45,6 +46,23 @@ final class DeviceController: ObservableObject {
 
     private let queue = DispatchQueue(label: "ajazz.device", qos: .userInitiated)
     private var pollTimer: Timer?
+
+    /// When the panel was last written to.
+    ///
+    /// Sending a second screen envelope too soon after the last one leaves the
+    /// firmware half-digesting the first, and the result is the doubled or
+    /// smeared picture we spent a long evening blaming on pixel layout. Giving
+    /// it a moment to settle costs a couple of seconds and avoids all of it.
+    private var lastScreenWrite: Date?
+
+    private func settleBeforeScreenWrite() async {
+        guard let last = lastScreenWrite else { return }
+        let elapsed = Date().timeIntervalSince(last)
+        let quiet: TimeInterval = 2.0
+        if elapsed < quiet {
+            try? await Task.sleep(nanoseconds: UInt64((quiet - elapsed) * 1_000_000_000))
+        }
+    }
 
     // MARK: Lock indicators
 
@@ -100,6 +118,13 @@ final class DeviceController: ObservableObject {
     /// is already there.
     var scoreboardOwnsScreen = false
 
+    /// Announce on the panel when the cable takes over.
+    @Published var showStatusOnConnect: Bool {
+        didSet {
+            UserDefaults.standard.set(showStatusOnConnect, forKey: "kb.statusOnConnect")
+        }
+    }
+
     /// Put the last image back when the keyboard reappears.
     @Published var restoreScreenOnReconnect: Bool {
         didSet {
@@ -113,6 +138,10 @@ final class DeviceController: ObservableObject {
         forceNumLock = defaults.bool(forKey: "kb.forceNumLock")
         ledReportID = defaults.integer(forKey: "kb.ledReportID")
         restoreScreenOnReconnect = defaults.object(forKey: "kb.restoreScreen") as? Bool ?? true
+        // Off by default. It is a nicety, and it costs an extra screen upload on
+        // every reconnect — and this panel does not enjoy being written to twice
+        // in quick succession.
+        showStatusOnConnect = defaults.object(forKey: "kb.statusOnConnect") as? Bool ?? false
 
         checkConnection()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -181,8 +210,67 @@ final class DeviceController: ObservableObject {
 
         if !wasConnected, connection.isConnected {
             connectionGeneration += 1
-            restoreProfile()
+            if showStatusOnConnect {
+                showStatusCard(thenRestore: true)
+            } else {
+                restoreProfile()
+            }
             restartLocks()   // the LED session died with the old connection
+        }
+    }
+
+    // MARK: - Saying hello on the panel
+
+    /// Put a card on the panel saying the cable is live and the Mac is driving.
+    ///
+    /// This is the only connection state that can ever be announced, and the
+    /// reason is worth writing down: on Bluetooth and the 2.4 GHz dongle there
+    /// is no channel to write to, so at the moment you would most want to be
+    /// told "you are on Bluetooth now", the ability to say so is exactly what
+    /// has just been lost. The firmware reloads its own animation instead.
+    ///
+    /// Everything on the card comes from the Mac. The keyboard answers no
+    /// queries at all — firmware and battery both return the oracle's 0xFF, and
+    /// the vendor collection never sends an unsolicited report — so there is no
+    /// battery level and no Mac/Windows layout state to show. A card with two
+    /// true lines beats one with four where two are invented.
+    func showStatusCard(seconds: Double = 4, thenRestore: Bool = false) {
+        guard connection.isConnected else { return }
+
+        let product: String
+        if case let .connected(name) = connection { product = name } else { product = "AK980 V2" }
+
+        let stamp = DateFormatter()
+        stamp.dateFormat = "EEE d MMM  HH:mm"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+
+        let card = ScoreboardRenderer().renderStatus(
+            headline: "USB  ·  CONNECTED",
+            detail: product + " on this Mac",
+            footer: stamp.string(from: Date()) + "   ·   Ajazz Control " + version)
+
+        Task {
+            await settleBeforeScreenWrite()
+            busy = true
+            lastMessage = "Saying hello…"
+            _ = try? await withKeyboard { keyboard -> Bool in
+                try keyboard.pushScreen(frames: [card])
+            }
+            lastScreenWrite = Date()
+            busy = false
+            lastMessage = ""
+
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard connection.isConnected else { return }
+
+            if thenRestore {
+                restoreProfile(force: true)
+            } else if scoreboardOwnsScreen {
+                // Nudge the scoreboard into repainting over the card.
+                connectionGeneration += 1
+            } else {
+                restoreProfile(force: true)
+            }
         }
     }
 
@@ -246,6 +334,9 @@ final class DeviceController: ObservableObject {
                let url = profile.screenURL,
                FileManager.default.fileExists(atPath: url.path),
                let frames = try? ImageLoader.load(path: url.path, maxFrames: 140) {
+                // Lighting and the clock have just gone out; let the firmware
+                // finish with those before handing it a megabyte of pixels.
+                await settleBeforeScreenWrite()
                 uploadProgress = 0
                 let ok = (try? await withKeyboard { [weak self] keyboard -> Bool in
                     try keyboard.pushScreen(frames: frames) { progress in
@@ -255,6 +346,7 @@ final class DeviceController: ObservableObject {
                     }
                 }) ?? false
                 uploadProgress = nil
+                lastScreenWrite = Date()
                 if ok { restored.append("screen") }
             }
 
@@ -373,6 +465,7 @@ final class DeviceController: ObservableObject {
         lastMessage = "Uploading to screen…"
         Task {
             var message: String
+            await settleBeforeScreenWrite()
             do {
                 // The progress callback fires on the device queue and hops to
                 // the main actor to update the bar. It takes an unowned-style
@@ -397,6 +490,7 @@ final class DeviceController: ObservableObject {
             uploadProgress = nil
             lastMessage = message
             screenGeneration += 1
+            lastScreenWrite = Date()
             onFinish?()
         }
     }
@@ -419,6 +513,8 @@ final class DeviceController: ObservableObject {
     /// so it neither takes over the status bar nor counts as the user painting
     /// over the panel.
     func pushScoreboard(frames: [DecodedFrame], syncClock: Bool) async -> Bool {
+        await settleBeforeScreenWrite()
+        defer { lastScreenWrite = Date() }
         do {
             return try await withKeyboard { keyboard -> Bool in
                 if syncClock { try? keyboard.syncTime() }

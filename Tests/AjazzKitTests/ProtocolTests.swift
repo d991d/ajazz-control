@@ -301,6 +301,19 @@ final class TFTTests: XCTestCase {
         XCTAssertEqual(TFT.expandForDwell([still], maxFrames: 24).count, 1)
     }
 
+    /// 0xFF is the frame table's padding byte, so no real frame may encode to
+    /// it — a delay that did was read as "no frame here" and tore the panel.
+    func testDelayNeverCollidesWithThePaddingByte() {
+        let geometry = TFT.Geometry(width: 1, height: 1, pixelHeaderBytes: 8)
+        let stream = TFT.buildStream(frames: [[0, 0], [0, 0]],
+                                     delaysMilliseconds: [10_000, 600],
+                                     geometry: geometry)
+        XCTAssertEqual(stream[1], TFT.maxFrameDelayByte, "a huge delay clamps to 254")
+        XCTAssertNotEqual(stream[1], 0xFF)
+        XCTAssertNotEqual(stream[2], 0xFF)
+        XCTAssertEqual(TFT.maxFrameDelayMilliseconds, 508)
+    }
+
     func testHeaderRegionCarriesFrameCountAndDelays() {
         let geometry = TFT.Geometry(width: 2, height: 1, pixelHeaderBytes: 8)
         let stream = TFT.buildStream(frames: [[1, 2, 3, 4], [5, 6, 7, 8]],
